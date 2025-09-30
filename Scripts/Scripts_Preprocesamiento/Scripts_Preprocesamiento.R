@@ -4,11 +4,12 @@ library(ggplot2)
 library(zoo)
 library(stringr)
 library(fpp2)
-# DESCARGAMOS LOS DATOS
+library(readxl)
 
+# DESCARGAMOS LOS DATOS
 setwd(".\\Datos")
 pib_ipc_paises <- read.csv("pib_ipc_paises_punto2.csv")
-variables_exogenas <- read.csv("exogenas_paises_punto2.csv")
+variables_exogenas <- read_excel("exogenas_paises_punto2.xlsx")
 
 # ANALISIS DE LOS DATOS
 str(pib_ipc_paises)
@@ -19,7 +20,10 @@ pib_ipc_paises$Country <- as.factor(pib_ipc_paises$Country)
 
 str(variables_exogenas)
 variables_exogenas$Country <- as.factor(variables_exogenas$Country)
-summary(variables_exogenas)
+summary(variables_exogenas)  # pasamos a numerico las variables
+variables_exogenas$`Money supply billion currency units` <- as.numeric(variables_exogenas$`Money supply billion currency units`)
+variables_exogenas$`Unemployment rate percent` <- as.numeric(variables_exogenas$`Unemployment rate percent`)
+variables_exogenas$`Stock market index` <- as.numeric(variables_exogenas$`Stock market index`)
 
 # -------- FILTRAR SOLO POR CANADA
 # FICHERO PIB IPC
@@ -53,37 +57,74 @@ pib_ipc_canada <- pib_ipc_canada %>%
   mutate(fecha = as.Date(paste(Year, Month, "01", sep = "-")))
 summary(pib_ipc_canada)
 str(pib_ipc_canada) # ahora ya esta en formato fecha
-# calculamos media
 
+# calculamos media
 ipc_canada_trimestral <- pib_ipc_canada %>%
   select(fecha, Consumer.Price.Index..CPI.) %>%
   filter(!is.na(Consumer.Price.Index..CPI.)) %>%
   mutate(trimestre = as.yearqtr(fecha)) %>%
   group_by(trimestre) %>%
   summarise(IPC = mean(Consumer.Price.Index..CPI., na.rm = TRUE)) 
-# la última instancia no nos sirve porque solo ha cogido el mes 7, no hasta fin de año 
-# que es lo que tenemos que predecir
-ipc_canada_trimestral <- ipc_canada_trimestral[-107,]
 
 # JUNTAMOS CON LA COLUMNA DEL PIB
 pib_trimestral <- na.omit(pib_ipc_canada)
-ipc_canada_trimestral$PIB <- pib_trimestral$GDP.billion.currency.units
 
 # separamos la columna de trimestre en año y trimestre con la libreria stringr
 
 ipc_canada_trimestral$year <- str_sub(ipc_canada_trimestral$trimestre, 1, 4)
 ipc_canada_trimestral$trimestre <- str_sub(ipc_canada_trimestral$trimestre, 6, 7)
 
+# ---------------------- PASAR A TRIMESTRAL LAS VARIABLES EXOGENAS 
+# por ahora no tenemos las formulas para pasarlo a trimestal pero calculamos la media 
+# y luego en aggregate ponemos la funcion necesaria
+
+# -- PASAMOS LA COLUMNA FECHA
+variables_exogenas_canada <- variables_exogenas_canada %>%
+  mutate(fecha = as.Date(paste(Year, Month, "01", sep = "-")))
+
+# 1. Para money supply, supongamos que queremos el promedio trimestral
+money_supply_trimestral <- variables_exogenas_canada %>%
+  select(fecha, `Money supply billion currency units`) %>%
+  filter(!is.na(`Money supply billion currency units`)) %>%
+  mutate(trimestre = as.yearqtr(fecha)) %>%
+  group_by(trimestre) %>%
+  summarise(Money_supply = mean(`Money supply billion currency units`, na.rm = TRUE)) 
+
+# ----------------------------- DE OTRA FORMA !!!!!!!!!!!!!!!!!!! 
+ms <- zoo(
+  variables_exogenas_canada$`Money supply billion currency units`,
+  order.by = as.Date(variables_exogenas_canada$fecha)
+)
+money_supply_trimestralmente <- aggregate(ms, 
+                            as.yearqtr, 
+                            mean)
+
+# 2. Para unemployment rate, también promedio trimestral
+unemployment_rate_trimestral <- variables_exogenas_canada %>%
+  select(fecha, `Unemployment rate percent`) %>%
+  filter(!is.na(`Unemployment rate percent`)) %>%
+  mutate(trimestre = as.yearqtr(fecha)) %>%
+  group_by(trimestre) %>%
+  summarise(unemployment_rate = mean(`Unemployment rate percent`, na.rm = TRUE)) 
+
+# 3. Para stock market index, tal vez te interese el valor de fin de trimestre
+stock_market_trimestral <- variables_exogenas_canada %>%
+  select(fecha, `Stock market index`) %>%
+  filter(!is.na(`Stock market index`)) %>%
+  mutate(trimestre = as.yearqtr(fecha)) %>%
+  group_by(trimestre) %>%
+  summarise(stock_market = mean(`Stock market index`, na.rm = TRUE)) 
+
+
 # --- PASARLO A SERIE TEMPORAL: una serie temporal para cada variable
-serie_temporal_pib <- ts(ipc_canada_trimestral$PIB,start = 1996, end = 2022, frequency = 4)
+# PIB E IPC
+serie_temporal_pib <- ts(pib_trimestral$GDP.billion.currency.units,start = 1996, end = 2022, frequency = 4)
 serie_temporal_ipc <- ts(ipc_canada_trimestral$IPC,start = 1996, end = 2022, frequency = 4)
 
-# ---- VARIABLES EXOGENAS: 
-# estos datos los tenemos mensualmente. 
-# seleccionamos columnas y pasamos a serie temporal (una st para cada variable, frecuencia = mensual)
-serie_temporal_money_supply <- ts(variables_exogenas_canada$Money.supply.billion.currency.units, start = 1996, end = 2022, frequency = 12)
-serie_temporal_unemployment <- ts(variables_exogenas_canada$Unemployment.rate.percent, start = 1996, end = 2022, frequency = 12)
-serie_temporal_stock_market <- ts(variables_exogenas_canada$Stock.market.index, start = 1996, end = 2022, frequency = 12)
+# ---- VARIABLES EXOGENAS:  
+serie_temporal_money_supply <- ts(money_supply_trimestral$Money_supply, start = 1996, end = 2022, frequency = 4)
+serie_temporal_unemployment <- ts(unemployment_rate_trimestral$unemployment_rate, start = 1996, end = 2022, frequency = 4)
+serie_temporal_stock_market <- ts(stock_market_trimestral$stock_market, start = 1996, end = 2022, frequency = 4)
 
 
 # --------------------------- ANÁLISIS EXPLORATORIO DE LAS VARIABLES
@@ -124,6 +165,7 @@ ggseasonplot(seire_2002_ipc, year.labels = TRUE, year.labels.left = F) +
   theme_minimal()
 
 # --- MONEY SUPPLY
+autoplot(serie_temporal_money_supply)
 autoplot(serie_temporal_money_supply, colour = "darkblue", size = 1.2) +
   ggtitle("Serie temporal de MONEY SUPPLY mensualmente") +
   xlab("Tiempo") + ylab("Valores") +
