@@ -288,13 +288,12 @@ autoplot(unempoloyment_ts_trimestral_limpia, series="clean", color='red', lwd=0.
 
 
 ################################### MODELADO ###################################
-# MIRAMOS SI SON ESTACIONARIAS O NO CON LOS TEST, SI NO LO SON APLICAMOS DIFERENCIAS
-# HASTA QUE SEA ESTACIONARIA
 
+# PARA QUE CONSIGAMOS QUE LA SERIE SEA ESTACIONARIA, PRIMERO MIRAMOS VARIANZA: 
 
 # primero miro si tiene varianza o no graficandolo 
-tsdisplay(PIB_ts_trimestral_limpia) # no parece tener varianza
-tsdisplay(IPC_ts_trimestral_limpia) # tampoco parece tener varianza
+tsdisplay(PIB_ts_trimestral_limpia) # parece tener varianza porque las fluctuaciones van aumentando mientras que el tiempo avanza
+tsdisplay(IPC_ts_trimestral_limpia) # no parece tener varianza
 tsdisplay(stock_market_ts_trimestral_limpia)
 tsdisplay(unempoloyment_ts_trimestral_limpia) #parece tener varianza
 tsdisplay(money_supply_ts_trimestral_limpia)
@@ -369,3 +368,8 @@ unemployment_ts_dif1 <- diff(unemployment_ts_transformado, differences = 1)
 test_estacionaria(unemployment_ts_dif1) # estacionaria
 autoplot(unemployment_ts_dif1)
 tsdisplay(unemployment_ts_dif1)
+
+
+
+# NO ES SUAVIZAR !!!! 
+# arimas(para series estacionarias o para mas de una variable)
