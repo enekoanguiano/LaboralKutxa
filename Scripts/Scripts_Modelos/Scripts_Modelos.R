@@ -306,7 +306,7 @@ test_estacionaria <- function(serie_temporal){
 tsdisplay(PIB_ts_trimestral_limpia) # parece tener varianza porque las fluctuaciones van aumentando mientras que el tiempo avanza
 tsdisplay(log(PIB_ts_trimestral_limpia))
 gglagplot(diff(log(IPC_ts_trimestral_limpia),lag=10)) # no parece tener estacionalidad
-tsdisplay(decompose(diff(log(IPC_ts_trimestral_limpia))))
+autoplot(decompose(IPC_ts_trimestral_limpia))
 
 tsdisplay(diff(diff(log(PIB_ts_trimestral_limpia), differences = 1, lag=4))) # vemos que no hay tantas fluctuaciones
 pib_ts_est <- diff(diff(log(PIB_ts_trimestral_limpia), differences = 1, lag=4)) # lag = 4 porque parece que tiene estacionalidad --> DIFERENCIAMOS CON EL ULTIMO PICO 4 TIEMPOS MÁS ATRÁS
@@ -320,7 +320,9 @@ checkresiduals(modelo_PIB) # p-value = 0.3898
 
 # ----------------------------------- PIB --> con box.cox
 lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia)
-tsdisplay(diff(diff(BoxCox(PIB_ts_trimestral_limpia,lamda), lag = 4)))
+tsdisplay(diff(diff(BoxCox(PIB_ts_trimestral_limpia,lamda))))
+pib_ts_2 <- diff(diff(BoxCox(PIB_ts_trimestral_limpia,lamda)),lag=4)
+test_estacionaria(pib_ts_2)
 
 # 1. Transformación Box-Cox
 lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia)
@@ -355,14 +357,6 @@ pred_PIB_auto <- forecast(modelo_auto_PIB, h = length(PIB_test) + 2, level = 90)
 autoplot(pred_PIB_auto)
 
 #---- 3. ACCURACY + REVERSION ------
-# ACCURACY
-accuracy_PIB_autoarima <- accuracy(pred_PIB_auto, PIB_test) #EL ACCURACY HACER DESPUES
-checkresiduals(pred_PIB_auto) # todos los coeficientes bien pero es verdad que 
-# acf1 podría estar mejor y esto podria implicar que nuestro modelo puede estar 
-# sobre-diferenciado, generando ruido excesivo → los errores se vuelven autocorrelacionados (negativamente) 
-# --> por eso podemos probar diferenciandolo una unica vez para el modelo auto.arima() (PREGUNTAR ROSA!!!!)
-
-
 # REVERTIMOS
 # Revertir la diferencia regular
 pred_PIB_diff4 <- diffinv(pred_PIB_auto$mean,
@@ -376,6 +370,16 @@ pred_PIB_boxcox <- diffinv(pred_PIB_diff4,
 
 # Revertir la transformación Box-Cox
 pred_PIB_original <- InvBoxCox(pred_PIB_boxcox, lamda)
+
+
+# ACCURACY
+accuracy_PIB_autoarima <- accuracy(pred_PIB_original, PIB_test) #EL ACCURACY HACER DESPUES
+checkresiduals(pred_PIB_auto) # todos los coeficientes bien pero es verdad que 
+# acf1 podría estar mejor y esto podria implicar que nuestro modelo puede estar 
+# sobre-diferenciado, generando ruido excesivo → los errores se vuelven autocorrelacionados (negativamente) 
+# --> por eso podemos probar diferenciandolo una unica vez para el modelo auto.arima() (PREGUNTAR ROSA!!!!)
+
+
 
 # ------ 4. JUNTAMOS TRAIN/TEST Y GRAFICAMOS ----- #
 ts_final_PIB_arima <- ts(c(PIB_ts_trimestral_limpia, pred_PIB_original), frequency = 4, start = start(PIB_ts_trimestral_limpia))
