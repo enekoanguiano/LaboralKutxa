@@ -1,4 +1,8 @@
 # 1. CARGAMOS LIBRERIAS: 
+
+# STOCK MARKET INDEX MES 9
+
+
 library(lubridate)
 library(dplyr)
 library(ggplot2)
@@ -38,7 +42,41 @@ variables_exogenas_canada <- variables_exogenas %>%
   filter(Country == "Canada")
 summary(variables_exogenas_canada)
 
-# 5. IGUALAMOS FRECUENCIAS PASANDO IPC A TRIMESTRAL CALCULANDO LA MEDIA
+
+
+# 5. INTRODUCIMOS LOS DATOS FALTANTES PARA POSTERIORMENTE HACER UNA CORRECTA PREDCCIÓN
+
+# Unemployment rate
+variables_exogenas_canada$`Unemployment rate percent`[variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 7]<- 4.8
+variables_exogenas_canada$`Unemployment rate percent`[variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 8]<- 5.2
+variables_exogenas_canada$`Unemployment rate percent`[variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 9]<- 5.1
+
+# Money supply
+variables_exogenas_canada$`Money supply billion currency units`[
+  variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 7
+] <- 2381.771
+variables_exogenas_canada$`Money supply billion currency units`[
+  variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 8
+] <- 2374.736
+variables_exogenas_canada$`Money supply billion currency units`[
+  variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 9
+] <- 2392.172
+
+# IPC
+pib_ipc_canada$GDP.billion.currency.units[
+  pib_ipc_canada$Year == 2022 & variables_exogenas_canada$Month == 9
+] <- 753.062
+# IPC
+pib_ipc_canada$Consumer.Price.Index..CPI.[
+  pib_ipc_canada$Year == 2022 & variables_exogenas_canada$Month == 8
+] <- 152.1
+
+pib_ipc_canada$Consumer.Price.Index..CPI.[
+  pib_ipc_canada$Year == 2022 & variables_exogenas_canada$Month == 9
+] <- 152.8
+
+
+# 6. IGUALAMOS FRECUENCIAS PASANDO IPC A TRIMESTRAL CALCULANDO LA MEDIA
 # juntamos la columna de year con month para poder calcular la media trimestral
 pib_ipc_canada <- pib_ipc_canada %>%
   mutate(fecha = as.Date(paste(Year, Month, "01", sep = "-")))
@@ -46,27 +84,14 @@ summary(pib_ipc_canada)
 str(pib_ipc_canada) # ahora ya esta en formato fecha
 
 # # calculamos media
-# ipc_canada_trimestral <- pib_ipc_canada %>%
-#   select(fecha, Consumer.Price.Index..CPI.) %>%
-#   filter(!is.na(Consumer.Price.Index..CPI.)) %>%
-#   mutate(trimestre = as.yearqtr(fecha)) %>%
-#   group_by(trimestre) %>%
-#   summarise(IPC = mean(Consumer.Price.Index..CPI., na.rm = TRUE)) 
-# 
-# # JUNTAMOS CON LA COLUMNA DEL PIB
-# pib_trimestral <- na.omit(pib_ipc_canada)
 
-# CALCULAMOS HACIENDO LA SUMA EL IPC CON AGREGATE
 # IPC mensual
 IPC_ts_mensual <- ts(pib_ipc_canada$Consumer.Price.Index..CPI., start = 1996,end = c(2022,7), frequency = 12)
 
 # Pasar a trimestral promediando
-IPC_ts_trimestral <- aggregate(IPC_ts_mensual, nfrequency = 4, FUN = sum)
+IPC_ts_trimestral <- aggregate(IPC_ts_mensual, nfrequency = 4, FUN = mean)
 
-# # separamos la columna de trimestre en año y trimestre con la libreria stringr
-# ipc_canada_trimestral$year <- str_sub(ipc_canada_trimestral$trimestre, 1, 4)
-# ipc_canada_trimestral$trimestre <- str_sub(ipc_canada_trimestral$trimestre, 6, 7)
-
+# PIB: 
 # serie temporal PIB
 pib_trimestral <- na.omit(pib_ipc_canada$GDP.billion.currency.units)
 
@@ -77,37 +102,6 @@ PIB_ts_trimestral <- ts(pib_trimestral, start = c(1996, 1), frequency = 4)
 # -- PASAMOS LA COLUMNA FECHA
 variables_exogenas_canada <- variables_exogenas_canada %>%
   mutate(fecha = as.Date(paste(Year, Month, "01", sep = "-")))
-
-# # 1. Para money supply, supongamos que queremos el promedio trimestral
-# money_supply_trimestral <- variables_exogenas_canada %>%
-#   select(fecha, `Money supply billion currency units`) %>%
-#   filter(!is.na(`Money supply billion currency units`)) %>%
-#   mutate(trimestre = as.yearqtr(fecha)) %>%
-#   group_by(trimestre) %>%
-#   summarise(Money_supply = mean(`Money supply billion currency units`, na.rm = TRUE)) 
-
-
-# 
-# # 2. Para unemployment rate, también promedio trimestral
-# unemployment_rate_trimestral <- variables_exogenas_canada %>%
-#   select(fecha, `Unemployment rate percent`) %>%
-#   filter(!is.na(`Unemployment rate percent`)) %>%
-#   mutate(trimestre = as.yearqtr(fecha)) %>%
-#   group_by(trimestre) %>%
-#   summarise(unemployment_rate = mean(`Unemployment rate percent`, na.rm = TRUE)) 
-# 
-# # 3. Para stock market index, tal vez te interese el valor de fin de trimestre
-# stock_market_trimestral <- variables_exogenas_canada %>%
-#   select(fecha, `Stock market index`) %>%
-#   filter(!is.na(`Stock market index`)) %>%
-#   mutate(trimestre = as.yearqtr(fecha)) %>%
-#   group_by(trimestre) %>%
-#   summarise(stock_market = mean(`Stock market index`, na.rm = TRUE)) 
-
-# # 7. CREAMOS SERIE TEMPORAL PARA CADA VARIABLE
-# # PIB E IPC
-# serie_temporal_pib <- ts(pib_trimestral$GDP.billion.currency.units,start = 1996, frequency = 4)
-# serie_temporal_ipc <- ts(ipc_canada_trimestral$IPC,start = 1996, frequency = 4)
 
 # ---- VARIABLES EXOGENAS:  
 # money supply esta mensualmente pero vamos a pasarlo a trimestral cogiendo el último valor
@@ -125,17 +119,13 @@ unempoloyment_ts_mensual <- ts(variables_exogenas_canada$`Unemployment rate perc
 unempoloyment_ts_trimestral <- aggregate(unempoloyment_ts_mensual, nfrequency = 4, FUN = mean)
 
 
-# stock market --> suma
-stock_market_ts_mensual <- ts(variables_exogenas_canada$`Stock market index`, start = 1996, frequency = 12)
+# stock market --> coger ultimo mes
+stock_market_trimestral <- variables_exogenas_canada %>% 
+  filter(Month %in% c(3,6,9,12)) %>% 
+  mutate(Trimestre = Month/3)
 
-# Pasar a trimestral con la suma para reflejar el total de trimestre y no quitarle estacionalidad etc 
-stock_market_ts_trimestral <- aggregate(stock_market_ts_mensual, nfrequency = 4, FUN = sum)
+stock_market_ts_trimestral <- ts(variables_exogenas_canada$`Stock market index`, start = 1996,end= 2022, frequency = 4)
 
-
-
-# serie_temporal_money_supply <- ts(money_supply_trimestral$Money_supply, start = 1996, frequency = 4)
-# serie_temporal_unemployment <- ts(unemployment_rate_trimestral$unemployment_rate, start = 1996, frequency = 4)
-# serie_temporal_stock_market <- ts(stock_market_trimestral$stock_market, start = 1996, frequency = 4)
 
 # 8. ANALIZAMOS VARIABLES (ESTACIONALIDAD, TENDENCIA ETC) --> EDA
 # creamos una funcion para que nos grafique las series temporales
@@ -287,26 +277,11 @@ autoplot(unempoloyment_ts_trimestral_limpia, series="clean", color='red', lwd=0.
 
 
 
-################################### MODELADO ###################################
+########################### CONVERTIR ESTACIONARIA #############################
 
-# PARA QUE CONSIGAMOS QUE LA SERIE SEA ESTACIONARIA, PRIMERO MIRAMOS VARIANZA: 
+# CREAMOS FUNCIÓN PARA SABER SI SON O NO ESTACIONARIAS Y APLICARLO 
+# DESPUÉS DE QUITARLE VARIANZA, ESTACIONALIDAD Y TENDENCIA:
 
-# primero miro si tiene varianza o no graficandolo 
-tsdisplay(PIB_ts_trimestral_limpia) # parece tener varianza porque las fluctuaciones van aumentando mientras que el tiempo avanza
-tsdisplay(IPC_ts_trimestral_limpia) # no parece tener varianza
-tsdisplay(stock_market_ts_trimestral_limpia)
-tsdisplay(unempoloyment_ts_trimestral_limpia) #parece tener varianza
-tsdisplay(money_supply_ts_trimestral_limpia)
-
-# APLICO BOX.COX.LAMDA para ver si hace falta aplicar transformación o no
-lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia) # - 0.57 --> conviene aplicar transformación
-BoxCox.lambda(IPC_ts_trimestral_limpia)
-BoxCox.lambda(stock_market_ts_trimestral_limpia)
-BoxCox.lambda(unempoloyment_ts_trimestral_limpia)
-BoxCox.lambda(money_supply_ts_trimestral_limpia)
-
-
-# APLICO LOS TEST PARA VER SI SON ESTACIONARIAS (creo funcion):
 test_estacionaria <- function(serie_temporal){
   adftest <- adf.test(serie_temporal)
   if (adftest$p.value < 0.05) {print("serie estacionaria segun ADF TEST")
@@ -318,7 +293,7 @@ test_estacionaria <- function(serie_temporal){
   } else {
     print("serie estacionaria segun el TEST KPSS")
   }
-  LBtest <- Box.test(serie_temporal, lag = 20, type="Ljung")
+  LBtest <- Box.test(serie_temporal, lag = 10, type="Ljung")
   if (LBtest$p.value< 0.05) {print("correlacion segun el LBTEST")
   } else {
     print("ausencia de correlacion segun LBTEST")
@@ -326,50 +301,336 @@ test_estacionaria <- function(serie_temporal){
 }
 
 
-test_estacionaria(PIB_ts_trimestral_limpia) # no estacionaria
-test_estacionaria(IPC_ts_trimestral_limpia) # no estacionaria
-test_estacionaria(stock_market_ts_trimestral_limpia) # no
-test_estacionaria(unempoloyment_ts_trimestral_limpia) # no
-test_estacionaria(money_supply_ts_trimestral_limpia) # no
+# --- APLICAMOS LOG Y DIFERENCIAMOS PARA QUITAR TENDENCIA, ESTACIONALIDAD Y VARIANZA
+# ---------------------------------- PIB --> con log
+tsdisplay(PIB_ts_trimestral_limpia) # parece tener varianza porque las fluctuaciones van aumentando mientras que el tiempo avanza
+tsdisplay(log(PIB_ts_trimestral_limpia))
+gglagplot(diff(log(IPC_ts_trimestral_limpia),lag=10)) # no parece tener estacionalidad
+tsdisplay(decompose(diff(log(IPC_ts_trimestral_limpia))))
 
-# -- APLICAMOS DIFERENCIAS PARA SUAVIZAR LAS SERIES Y CONVERTIRLO EN ESTACIONARIA
-# aplicamos la funcion para saber cuanto diferenciarlo 
-nsdiffs(PIB_ts_trimestral_limpia) # diferencias con lags
-ndiffs(PIB_ts_trimestral_limpia)# diferencias normales
+tsdisplay(diff(diff(log(PIB_ts_trimestral_limpia), differences = 1, lag=4))) # vemos que no hay tantas fluctuaciones
+pib_ts_est <- diff(diff(log(PIB_ts_trimestral_limpia), differences = 1, lag=4)) # lag = 4 porque parece que tiene estacionalidad --> DIFERENCIAMOS CON EL ULTIMO PICO 4 TIEMPOS MÁS ATRÁS
 
-# ------------ PIB:
-# DIFERENCIAMOS UNA VEZ: 
-PIB_ts_dif3 <- diff(PIB_ts_trimestral_limpia, differences = 3)
-test_estacionaria(PIB_ts_dif3) # estacionaria
+# APLICAMOS TEST: 
+test_estacionaria(pib_ts_est) # estacionaria --> arma 1,1
 
-# GRAFICAMOS
-tsdisplay(PIB_ts_dif3)
+# modelo: 
+modelo_PIB <- auto.arima(pib_ts_est) # AIC=-568.03   AICc=-567.79   BIC=-560.19
+checkresiduals(modelo_PIB) # p-value = 0.3898
 
-# ----------- IPC: 
-# DIFERENCIAMOS UNA VEZ: 
-ipc_ts_dif2 <- diff(IPC_ts_trimestral_limpia, differences = 2)
-test_estacionaria(ipc_ts_dif2) # estacionaria
+# ----------------------------------- PIB --> con box.cox
+lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia)
+tsdisplay(diff(diff(BoxCox(PIB_ts_trimestral_limpia,lamda), lag = 4)))
 
-# GRAFICAMOS
-tsdisplay(ipc_ts_dif2)
+# 1. Transformación Box-Cox
+lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia)
+PIB_boxcox <- BoxCox(PIB_ts_trimestral_limpia, lamda)
 
-# ----------- MONEY SUPPLY: 
-money_supply_ts_dif2 <- diff(money_supply_ts_trimestral_limpia, differences = 2)
-test_estacionaria(money_supply_ts_dif2) # estacionaria
+# 2. Diferencia estacional
+PIB_diff4 <- diff(PIB_boxcox, lag = 4)
 
-# GRAFICAMOS
-tsdisplay(money_supply_ts_dif2)
+# 3. Diferencia regular
+PIB_ts_est_2 <- diff(PIB_diff4, lag = 1)
 
-# ----------- UNEMPLOYMENT RATE: 
-# como hemos visto que si tiene varianza vamos a transformarmlo y luego diferenciarlo
-unemployment_ts_transformado <- BoxCox(unempoloyment_ts_trimestral_limpia, 0.01702473)
-autoplot(unemployment_ts_transformado)
-unemployment_ts_dif1 <- diff(unemployment_ts_transformado, differences = 1)
-test_estacionaria(unemployment_ts_dif1) # estacionaria
-autoplot(unemployment_ts_dif1)
-tsdisplay(unemployment_ts_dif1)
+# 4. Aplicamos test
+test_estacionaria(PIB_ts_est_2)
+
+# --- Guardar valores necesarios para la reversión ---
+ultimo_valor_dif_pib <- tail(PIB_diff4, 1)
+ultimos_4_valores_pib <- tail(PIB_boxcox, 4)
+
+########################### MODELO AUTO ARIMA -- # --> ELEGIMOS ESTE MODELO ####
+auto.arima(PIB_ts_est_2) # AIC=-1256.37   AICc=-1256.12   BIC=-1248.52
+checkresiduals(auto.arima(PIB_ts_est_2)) # p-value = 0.2823
+
+# ---- 1. TRAIN/ TEST  -------
+tail(PIB_ts_est_2)
+PIB_train <- window(PIB_ts_est_2, start = c(2000,1), end = c(2021,2))
+PIB_test <- window(PIB_ts_est_2, start = c(2021,3), end = c(2022,2))
+
+# ---- 2. MODELO -------
+modelo_auto_PIB <- auto.arima(PIB_train, seasonal = F)
+pred_PIB_auto <- forecast(modelo_auto_PIB, h = length(PIB_test) + 2, level = 90)
+
+autoplot(pred_PIB_auto)
+
+#---- 3. ACCURACY + REVERSION ------
+# ACCURACY
+accuracy_PIB_autoarima <- accuracy(pred_PIB_auto, PIB_test) #EL ACCURACY HACER DESPUES
+checkresiduals(pred_PIB_auto) # todos los coeficientes bien pero es verdad que 
+# acf1 podría estar mejor y esto podria implicar que nuestro modelo puede estar 
+# sobre-diferenciado, generando ruido excesivo → los errores se vuelven autocorrelacionados (negativamente) 
+# --> por eso podemos probar diferenciandolo una unica vez para el modelo auto.arima() (PREGUNTAR ROSA!!!!)
+
+
+# REVERTIMOS
+# Revertir la diferencia regular
+pred_PIB_diff4 <- diffinv(pred_PIB_auto$mean,
+                          lag = 1,
+                          xi = ultimo_valor_dif_pib)
+
+# Revertir la diferencia estacional
+pred_PIB_boxcox <- diffinv(pred_PIB_diff4,
+                           lag = 4,
+                           xi = ultimos_4_valores_pib)
+
+# Revertir la transformación Box-Cox
+pred_PIB_original <- InvBoxCox(pred_PIB_boxcox, lamda)
+
+# ------ 4. JUNTAMOS TRAIN/TEST Y GRAFICAMOS ----- #
+ts_final_PIB_arima <- ts(c(PIB_ts_trimestral_limpia, pred_PIB_original), frequency = 4, start = start(PIB_ts_trimestral_limpia))
+autoplot(ts_final_PIB_arima)
+
+
+################################ MODELO ARIMA MANUALMENTE ######################
+# D = 1 --> hay estacionalidad trimestral , d = 1
+# q = 3, p = 2 Q = 0
+#   ---------- 1. ARIMA(1,0,4)(2,D=1,0)[4]
+tsdisplay(PIB_train)
+modelo_PIB_manual <- Arima(PIB_train, order = c(1,0,4), seasonal = F)
+summary(modelo_PIB_manual)
+checkresiduals(modelo_PIB_manual)
+
+# ------------ 2. PREDICCIONES --------- #
+prediccion_PIB_manual <- forecast(modelo_PIB_manual, h = length(PIB_test) + 2, level = 90)
+
+
+#------------- 3. revertimos y accuracy -------- #
+# Revertir la diferencia regular
+pred_PIB_diff4_manual <- diffinv(prediccion_PIB_manual$mean,
+                          lag = 1,
+                          xi = ultimo_valor_dif_pib)
+
+# Revertir la diferencia estacional
+pred_PIB_boxcox_manual <- diffinv(pred_PIB_diff4_manual,
+                           lag = 4,
+                           xi = ultimos_4_valores_pib)
+
+# Revertir la transformación Box-Cox
+pred_PIB_manual <- InvBoxCox(pred_PIB_boxcox_manual, lamda)
+
+# ------ 4. JUNTAMOS TRAIN/TEST Y GRAFICAMOS ----- #
+ts_final_PIB_manual <- ts(c(PIB_ts_trimestral_limpia, pred_PIB_manual), frequency = 4, start = start(PIB_ts_trimestral_limpia))
+autoplot(ts_final_PIB_arima)
+
+
+############################ MODELO SARIMA (CON ESTACIONALIDAD) ################
+modelo_PIB_sarima <- auto.arima(PIB_train, seasonal = T)
+pred_PIB_sarima <- forecast(modelo_PIB_sarima, h = length(PIB_test) + 2, level = 90)
+
+# accuracy:
+accuracy_PIB_sarima <- accuracy(pred_PIB_sarima, PIB_test)
+checkresiduals(pred_PIB_sarima)
+
+
+# ------------ 2. PREDICCIONES --------- #
+prediccion_PIB_sarima <- forecast(modelo_PIB_sarima, h = length(PIB_test) + 2, level = 90)
+
+
+#------------- 3. revertimos y accuracy -------- #
+# Revertir la diferencia regular
+pred_PIB_diff4_sarima <- diffinv(prediccion_PIB_sarima$mean,
+                                 lag = 1,
+                                 xi = ultimo_valor_dif_pib)
+
+# Revertir la diferencia estacional
+pred_PIB_boxcox_sarima <- diffinv(pred_PIB_diff4_sarima,
+                                  lag = 4,
+                                  xi = ultimos_4_valores_pib)
+
+# Revertir la transformación Box-Cox
+pred_PIB_sarima <- InvBoxCox(pred_PIB_boxcox_sarima, lamda)
+
+# ------ 4. JUNTAMOS TRAIN/TEST Y GRAFICAMOS ----- #
+ts_final_PIB_sarima <- ts(c(PIB_ts_trimestral_limpia, pred_PIB_sarima), frequency = 4, start = start(PIB_ts_trimestral_limpia))
+autoplot(ts_final_PIB_sarima)
+
+
+################################ ARIMAX CON VARIABLES EXOGENAS #################
+# | Modelo           | Serie dependiente                             | Variables externas                                                                  |
+#   | ---------------- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+#   | ARIMAX / SARIMAX | Estacionaria (diferenciada)                   | Puede estar original, pero diferenciar si hay fuerte tendencia o varianza creciente |
+#   | VAR              | Estacionaria (misma integración que exógenas) | Deben ser estacionarias (o usar VECM si hay cointegración)                          |
+#   
+
+tsdisplay(stock_market_ts_trimestral_limpia) # conviene diferenciar
+tsdisplay(money_supply_ts_trimestral_limpia) # tendencia fuerte
+tsdisplay(unempoloyment_ts_trimestral_limpia) # mucha varianza 
+# POR LO QUE PARA ARIMAX UTILIZAREMOS LAS SERIES ESTACIONARIAS
+
+# ------------- CONVERTIMOS ESTACIONARIAS LAS VARIABLES EXOGENAS ------------- #
+
+# MONEY_SUPPLY: 
+tsdisplay(money_supply_ts_trimestral_limpia) # tendencia sobretodo
+tsdisplay(log(money_supply_ts_trimestral_limpia)) # no nos aporta mucho
+tsdisplay(diff(diff(money_supply_ts_trimestral_limpia, lag = 4)))
+ms_ts_est_1 <- diff(diff(money_supply_ts_trimestral_limpia), lag = 4)
+test_estacionaria(ms_ts_est_1)
+
+modelo_ms <- auto.arima(ms_ts_est_1) # AIC=402.75   AICc=402.87   BIC=407.96
+checkresiduals(modelo_ms) # p-value = 0.2183
+
+
+
+# STOCK MARKET: 
+tsdisplay(stock_market_ts_trimestral_limpia)
+autoplot(decompose(stock_market_ts_trimestral_limpia))
+tsdisplay(log(stock_market_ts_trimestral_limpia))
+tsdisplay(diff(diff(stock_market_ts_trimestral_limpia, lag = 3)))
+stock_market_estacionaria <- diff(diff(log(stock_market_ts_trimestral_limpia)), lag = 3)
+test_estacionaria(stock_market_estacionaria)
+
+# AUTO ARIMA
+modelo_stock_market <- auto.arima(stock_market_estacionaria) #AIC=-311.44   AICc=-310.8   BIC=-298.36
+checkresiduals(modelo_stock_market) #p-value = 0.8355
+
+
+# UNEMPLOYMENT RATE
+tsdisplay(unempoloyment_ts_trimestral_limpia) # estacionalidad, lag = 4
+tsdisplay(diff(diff(unempoloyment_ts_trimestral_limpia, lag = 4)))
+unemployment_ts_estacional <- diff(diff(unempoloyment_ts_trimestral_limpia, lag = 4))
+test_estacionaria(unemployment_ts_estacional)
+
+# MODELO AUTO ARIMA
+modelo_unemployment <- auto.arima(unemployment_ts_estacional) # AIC=42.7   AICc=42.94   BIC=50.6
+checkresiduals(modelo_unemployment) #p-value = 0.644
+
+
+# 1. -------------------- Juntamos las series en un mismo df -------------------
+# cogemos solo desde el año 2000 como los anteriores modelos porque además no tenemos
+# el mismo comienzo en las series temporales por las diferenciaciones --> linea 13
+variables_exogenas_st <- cbind(
+  window(stock_market_estacionaria, start=c(2000,1)),
+  window(unemployment_ts_estacional, start=c(2000,1)),
+  window(ms_ts_est_1, start=c(2000,1))
+)
+
+# 2. --------------------------- TRAIN/TEST ---------------------------------- #
+variables_exo_train <- window(variables_exogenas_st, start = c(2000,1), end = c(2021,2))
+variables_exo_test <- window(variables_exogenas_st, start = c(2021,3), end = c(2022,2))
+
+
+# 3. --------------------------------- MODELO -------------------------------- #
+arimax_PIB <- auto.arima(PIB_train, xreg = variables_exo_train)
+pred_PIB_arimax<- forecast(arimax_PIB, xreg= variables_exo_test, h = length(PIB_test) + 2, level = 90)
+
+summary(variables_exo_test)
+any(is.na(variables_exo_test))
+coef(arimax_PIB)
+
+autoplot(pred_PIB_arimax)
+checkresiduals(pred_PIB_arimax)
+
+# 3. --------------------------------- PREDICCIONES -------------------------- #
+predicciones_PIB_arimax <- window(pred_PIB_arimax$mean, start = c(2022,2))
+# convertimos a serie temporal
+predicciones_PIB_ts_arimax<- ts(predicciones_PIB_arimax, frequency = 4, start = c(2022,2))
+
+# juntamos con la serie original
+ts_final_PIB_arimax<- ts(c(PIB_ts_est_2, predicciones_PIB_ts_arimax), frequency = 4, start = start(PIB_ts_est_2))
+autoplot(ts_final_PIB_arimax)
+accuracy_PIB_arimax<- accuracy(pred_PIB_arimax, PIB_test)
+
+
+# 4. --------------------------------- REVERTIMOS ---------------------------- #
+# Revertir la diferencia regular
+pred_PIB_diff4_arimaX <- diffinv(pred_PIB_arimax$mean,
+                                 lag = 1,
+                                 xi = ultimo_valor_dif_pib)
+
+# Revertir la diferencia estacional
+pred_PIB_boxcox_arimaX <- diffinv(pred_PIB_diff4_arimaX,
+                                  lag = 4,
+                                  xi = ultimos_4_valores_pib)
+
+# Revertir la transformación Box-Cox
+pred_PIB_arimax <- InvBoxCox(pred_PIB_boxcox_arimaX, lamda)
+
+# ------ 4. JUNTAMOS TRAIN/TEST Y GRAFICAMOS ----- #
+ts_final_PIB_arimax <- ts(c(PIB_ts_trimestral_limpia, pred_PIB_arimax), frequency = 4, start = start(PIB_ts_trimestral_limpia))
+autoplot(ts_final_PIB_sarima)
+
+# IPC --> PROBAMOS DE DOS FORMAS Y VEMOS CUAL QUEDA MEJOR 
+# 1. diff(log,lag=3)
+tsdisplay(IPC_ts_trimestral_limpia) 
+tsdisplay(diff(log(IPC_ts_trimestral_limpia))) # con una diferencia es suficiente
+IPC_ts_est_1 <- diff(log(IPC_ts_trimestral_limpia))
+test_estacionaria(IPC_ts_est_1) # estacionaria
+tsdisplay(decompose(IPC_ts_trimestral_limpia)$seasonal)
+tsdisplay(diff(diff(log(IPC_ts_trimestral_limpia)),lag=4))
+ipc_2 <- diff(diff(log(IPC_ts_trimestral_limpia)),lag=2)
+test_estacionaria(ipc_2)
+gglagplot(diff(diff(log(IPC_ts_trimestral_limpia)),lag=10))
+
+# --- creamos modelo
+modelo_IPC_1 <- auto.arima(IPC_ts_est_1) # coeficientes : AIC=-765.79   AICc=-764.61   BIC=-747.35
+checkresiduals(modelo_IPC_1) #p-valor = 0.06968
+
+# 2. diff(BoxCox(IPC_ts_trimestral_limpia,-0.9999242))
+BoxCox.lambda(IPC_ts_trimestral_limpia)
+tsdisplay(diff(BoxCox(IPC_ts_trimestral_limpia,-0.9999242)))
+IPC_ts_2 <- diff(BoxCox(IPC_ts_trimestral_limpia,-0.9999242))
+modelo_IPC_2 <- auto.arima(IPC_ts_2) # AIC=-1942.79   AICc=-1942.37   BIC=-1932.33
+checkresiduals(modelo_IPC_2) #  p-value = 0.2025
+
+test_estacionaria(IPC_ts_2) # PROBLEMA: DA QUE NO ES ESTACIONARIA PERO LOS P VALOR Y LOS COEFICIENTES SALEN MEJOR
+
+
+
+############################# MODELOS ##########################################
+# Parte no estacional:
+    #   AR (autoregresivo) = 0 → no usa rezagos autoregresivos. --> no depende de rezagos anteriores para explicar la serie en si misma
+# pero por el MA si depende de errores pasados
+    # d (diferenciación) = 0 → no diferencia adicional (porque ya quitaste tendencia y estacionalidad).
+    # MA (media móvil) = 2 → los errores de los últimos 2 periodos son útiles para explicar la dinámica actual.
+ 
+# Parte estacional (con periodo [4]):
+    #     AR estacional = 0
+    # Diferenciación estacional = 1 → diferencia estacional con periodo 4.
+    # MA estacional = 1 → un término de media móvil estacional.
+ 
+# En resumen: el modelo combina un MA(2) con un SMA(1) estacional, con una diferencia estacional de orden 1.
+
+# ----------- INTERPRETACIÓN PRACTICA: 
+  
+# El proceso del IPC, una vez quitada la tendencia y la estacionalidad "explícita", todavía tiene dependencia de tipo media móvil (choques pasados siguen afectando).
+# Hay un patrón estacional con periodo 4 que se refleja en la necesidad de un término MA estacional (rezagos de 4 períodos).
+# Esto tiene sentido si tus datos son trimestrales, porque [4] implicaría un ciclo de 4 trimestres = un año.
+
+# ---------- POR ESO HAY QUE: 
+    # Revisar los residuos del modelo con checkresiduals() para ver si parecen ruido blanco.
+    # Si los residuos se ven bien (sin autocorrelación ni estacionalidad sobrante), entonces tu modelo es válido.
+    # Con eso, ya puedes hacer predicciones con forecast().
+
+
+
+
+
+
+
+
+
+
+
+
+# APLICO BOX.COX.LAMDA para ver si hace falta aplicar transformación o no
+lamda <- BoxCox.lambda(PIB_ts_trimestral_limpia) # - 0.57 --> conviene aplicar transformación
+BoxCox.lambda(IPC_ts_trimestral_limpia)
+BoxCox.lambda(stock_market_ts_trimestral_limpia)
+BoxCox.lambda(unempoloyment_ts_trimestral_limpia)
+BoxCox.lambda(money_supply_ts_trimestral_limpia)
+
+
+
+
+
+
+
 
 
 
 # NO ES SUAVIZAR !!!! 
 # arimas(para series estacionarias o para mas de una variable)
+
+
+# varianza, estacionalidad, tendencia
