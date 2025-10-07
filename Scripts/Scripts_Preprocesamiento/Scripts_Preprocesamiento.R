@@ -7,7 +7,6 @@ library(fpp2)
 library(readxl)
 
 # DESCARGAMOS LOS DATOS
-setwd(".\\Datos")
 pib_ipc_paises <- read.csv("pib_ipc_paises_punto2.csv")
 variables_exogenas <- read_excel("exogenas_paises_punto2.xlsx")
 
