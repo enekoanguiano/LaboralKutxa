@@ -12,9 +12,8 @@ library(gridExtra)
 library(tseries)
 
 # 2. CARGAMOS DATOS
-setwd(".\\Datos")
-pib_ipc_paises <- read.csv("pib_ipc_paises_punto2.csv")
-variables_exogenas <- read_excel("exogenas_paises_punto2.xlsx")
+pib_ipc_paises <- read.csv("Datos/DatosOriginales/pib_ipc_paises_punto2.csv")
+variables_exogenas <- read_excel("Datos/DatosOriginales/exogenas_paises_punto2.xlsx")
 
 # 3. ANALIZAMOS TIPOLOGIA DE DATOS
 str(pib_ipc_paises)
@@ -72,6 +71,11 @@ pib_ipc_canada$Consumer.Price.Index..CPI.[
 pib_ipc_canada$Consumer.Price.Index..CPI.[
   pib_ipc_canada$Year == 2022 & variables_exogenas_canada$Month == 9
 ] <- 152.8
+
+
+# GUARDAMOS LA VARIABLE GDP SIN NA 
+columna_pib_ipc_completa <- na.omit(pib_ipc_canada)
+class(columna_pib_ipc_completa)
 
 
 # 6. IGUALAMOS FRECUENCIAS PASANDO IPC A TRIMESTRAL CALCULANDO LA MEDIA
