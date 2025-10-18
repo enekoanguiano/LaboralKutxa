@@ -1,6 +1,5 @@
 # 1. CARGAMOS LIBRERIAS: 
 
-# STOCK MARKET INDEX MES 9
 library(lubridate)
 library(dplyr)
 library(ggplot2)
@@ -12,8 +11,9 @@ library(gridExtra)
 library(tseries)
 
 # 2. CARGAMOS DATOS
-pib_ipc_paises <- read.csv("Datos/DatosOriginales/pib_ipc_paises_punto2.csv")
-variables_exogenas <- read_excel("Datos/DatosOriginales/exogenas_paises_punto2.xlsx")
+setwd(".\\Datos")
+pib_ipc_paises <- read.csv("pib_ipc_paises_punto2.csv")
+variables_exogenas <- read_excel("exogenas_paises_punto2.xlsx")
 
 # 3. ANALIZAMOS TIPOLOGIA DE DATOS
 str(pib_ipc_paises)
@@ -59,6 +59,12 @@ variables_exogenas_canada$`Money supply billion currency units`[
   variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 9
 ] <- 2392.172
 
+# STOCK MARKET
+variables_exogenas_canada$`Stock market index`[
+  variables_exogenas_canada$Year == 2022 & variables_exogenas_canada$Month == 9
+] <- 134.69753
+
+
 # IPC
 pib_ipc_canada$GDP.billion.currency.units[
   pib_ipc_canada$Year == 2022 & variables_exogenas_canada$Month == 9
@@ -89,10 +95,11 @@ str(pib_ipc_canada) # ahora ya esta en formato fecha
 # # calculamos media
 
 # IPC mensual
-IPC_ts_mensual <- ts(pib_ipc_canada$Consumer.Price.Index..CPI., start = 1996,end = c(2022,7), frequency = 12)
+IPC_ts_mensual <- ts(pib_ipc_canada$Consumer.Price.Index..CPI., start = 1996, frequency = 12)
 
 # Pasar a trimestral promediando
 IPC_ts_trimestral <- aggregate(IPC_ts_mensual, nfrequency = 4, FUN = mean)
+IPC_ts_trimestral <- na.omit(IPC_ts_trimestral)
 
 # PIB: 
 # serie temporal PIB
@@ -110,16 +117,33 @@ variables_exogenas_canada <- variables_exogenas_canada %>%
 # money supply esta mensualmente pero vamos a pasarlo a trimestral cogiendo el último valor
 money_supply_trimestral <- variables_exogenas_canada %>% 
   filter(Month %in% c(3,6,9,12)) %>% 
-  mutate(Trimestre = Month/3)
+  mutate(Trimestre = Month / 3)
 
-money_suppy_ts_trimestral <- ts(variables_exogenas_canada$`Money supply billion currency units`, start = 1996,end= 2022, frequency = 4)
+# Encontrar año inicial y trimestre inicial
+año_inicio <- min(money_supply_trimestral$Year)
+trimestre_inicio <- min(money_supply_trimestral$Trimestre[money_supply_trimestral$Year == año_inicio])
+
+# Crear la serie temporal con la fecha inicial correcta
+money_supply_ts_trimestral <- ts(
+  money_supply_trimestral$`Money supply billion currency units`,
+  start = c(año_inicio, trimestre_inicio),
+  frequency = 4
+)
+
+# Eliminar NA
+money_supply_ts_trimestral <- na.omit(money_supply_ts_trimestral)
+
 
 
 # unemployment rate --> media
-unempoloyment_ts_mensual <- ts(variables_exogenas_canada$`Unemployment rate percent`, start = 1996, frequency = 12)
+unempoloyment_ts_mensual <- ts(variables_exogenas_canada$`Unemployment rate percent`, 
+                               start = 1996,
+                               frequency = 12)
 
 # Pasar a trimestral promediando
-unempoloyment_ts_trimestral <- aggregate(unempoloyment_ts_mensual, nfrequency = 4, FUN = mean)
+unempoloyment_ts_trimestral <- aggregate(unempoloyment_ts_mensual, 
+                                         nfrequency = 4,
+                                         FUN = mean)
 
 
 # stock market --> coger ultimo mes
@@ -127,7 +151,15 @@ stock_market_trimestral <- variables_exogenas_canada %>%
   filter(Month %in% c(3,6,9,12)) %>% 
   mutate(Trimestre = Month/3)
 
-stock_market_ts_trimestral <- ts(variables_exogenas_canada$`Stock market index`, start = 1996,end= 2022, frequency = 4)
+# Crear la serie temporal con la fecha inicial correcta
+stock_market_ts_trimestral <- ts(
+  stock_market_trimestral$`Stock market index`,
+  start = c(año_inicio, trimestre_inicio),
+  frequency = 4
+)
+
+# Eliminar NA
+stock_market_ts_trimestral <- na.omit(stock_market_ts_trimestral)
 
 
 # 8. ANALIZAMOS VARIABLES (ESTACIONALIDAD, TENDENCIA ETC) --> EDA
@@ -166,7 +198,7 @@ gf_analisis_ipc <- plot_ts_analysis(IPC_ts_trimestral, titulo="IPC Canadá", des
 gf_analisis_pib <- plot_ts_analysis(PIB_ts_trimestral, titulo="PIB Canadá", desde=c(2000,1))
 
 # Money Supply
-gf_analisis_ms <- plot_ts_analysis(money_suppy_ts_trimestral, titulo="Money Supply Canadá", desde=c(2000,1))
+gf_analisis_ms <- plot_ts_analysis(money_supply_ts_trimestral , titulo="Money Supply Canadá", desde=c(2000,1))
 
 # Unemployment Rate
 gf_analisis_un <- plot_ts_analysis(unempoloyment_ts_trimestral, titulo="Unemployment Rate Canadá", desde=c(2000,1))
@@ -204,10 +236,10 @@ gf_pib_outlier <- autoplot(PIB_ts_trimestral_limpia, series="clean", color='red'
   theme_minimal()
 
 # --- MONEY SUPPLY:
-tsoutliers(money_suppy_ts_trimestral) # detecta el outlier  --> no hay 
+tsoutliers(money_supply_ts_trimestral) # detecta el outlier 
 
 # Serie limpia
-money_supply_ts_trimestral_limpia <- tsclean(money_suppy_ts_trimestral) # no hay outliers
+money_supply_ts_trimestral_limpia <- tsclean(money_supply_ts_trimestral) # hay outliers
 
 # --- STOCK MARKET: 
 tsoutliers(stock_market_ts_trimestral) # detecta el outlier 
@@ -237,11 +269,11 @@ gf_unemployment_outlier <- autoplot(unempoloyment_ts_trimestral_limpia, series="
   theme_minimal()
 
 ######################### GUARDAR LAS SERIES LIMPIAS ###########################
-saveRDS(PIB_ts_trimestral_limpia, "Datos/DatosTransformados/PIB_ts_trimestral_limpia.rds")
-saveRDS(IPC_ts_trimestral_limpia, "Datos/DatosTransformados/IPC_ts_trimestral_limpia.rds")
-saveRDS(stock_market_ts_trimestral_limpia, "Datos/DatosTransformados/stock_market_ts_trimestral_limpia.rds")
-saveRDS(unempoloyment_ts_trimestral_limpia, "Datos/DatosTransformados/unempoloyment_ts_trimestral_limpia.rds")
-saveRDS(money_supply_ts_trimestral_limpia, "Datos/DatosTransformados/money_supply_ts_trimestral_limpia.rds")
+saveRDS(PIB_ts_trimestral_limpia, "DatosTransformados/PIB_ts_trimestral_limpia.rds")
+saveRDS(IPC_ts_trimestral_limpia, "DatosTransformados/IPC_ts_trimestral_limpia.rds")
+saveRDS(stock_market_ts_trimestral_limpia, "DatosTransformados/stock_market_ts_trimestral_limpia.rds")
+saveRDS(unempoloyment_ts_trimestral_limpia, "DatosTransformados/unempoloyment_ts_trimestral_limpia.rds")
+saveRDS(money_supply_ts_trimestral_limpia, "DatosTransformados/money_supply_ts_trimestral_limpia.rds")
 
 
 ############################# GUARDAR GRAFICOS #################################
