@@ -165,92 +165,104 @@ tabla_comparativa_ipc <- cbind(tabla_comparativa_ipc,AICc_ipc,BIC_ipc)
 #-------------------------------------------------------------------------------
 #                                AUTO ARIMA
 # ------------------------------------------------------------------------------
-f_auto_arima <- function(y, h) {
-  fit <- auto.arima(y)
-  forecast(fit, h = h)
+f_autoarima <- function(x, h) {
+  forecast::forecast(forecast::auto.arima(x, 
+                                          seasonal = F,
+                                          d=0, D=0),
+                     h = h)
 }
 
-# Validación cruzada 2 pasos adelante
+errores_auto <- forecast::tsCV(ipc_ts_estacionaria, 
+                               f_autoarima,
+                               h = 2)
 
-cv_auto_forecast <- forecast(f_arima(ipc_ts_estacionaria, h = 2))  # dos trimestres adelante
-cv_auto_forecast$mean
-
-# Revertir predicciones
-cv_predi_auto <- cv_auto_forecast$mean
-cv_predi_auto <- diffinv(cv_predi_auto,
-                          differences = 2,
-                          xi = tail(ipc_train,2))
-
-cv_predi_auto <- cv_predi_auto[-c(1:2)]
-
-# calculamos accuracy
-accuracy(ipc_test,cv_predi_auto)
-
+rmse_auto <- apply(errores_auto,2,mean,na.rm=T)
+rmse_auto <- abs(rmse_auto)
+rmse_auto
 
 # graficamos
-autoplot(IPC_ts_trimestral_limpia, size = 0.6) +
-  autolayer(ts(cv_predi_auto, 
-               start=c(2021,3),
-               frequency = 4,
-               end = c(2022,2)),
-            size = 0.8) +
-  theme_minimal() + labs(
-    title = "Serie temporal original y predicciones con cross validation",
-    y = "PIB")  +
-  theme(legend.position = "none")
+df_rmse <- data.frame(
+  Horizonte = 1:2,
+  RMSE = rmse_auto
+)
+
+# dev.off()
+ggplot(df_rmse, aes(x = Horizonte, y = RMSE)) +
+  geom_line(color = "blue") +
+  geom_point(size = 3, color = "blue") +
+  labs(title = "Error según avanza el horizonte de predicción",
+       x = "Horizonte (h)",
+       y = "RMSE") +
+  theme_minimal()
 
 
 #-------------------------------------------------------------------------------
-#                             ARIMA (mismos parametros)
+#                                ARIMA (mismos parametros)
 # ------------------------------------------------------------------------------
-fit_diff <- Arima(ipc_ts_estacionaria, order = c(3,0,0),
-                  seasonal= list(order = c(0,1,0),period=4))
-
-
-# Validación cruzada 2 pasos adelante
-
-cv_forecast_arima <- forecast(fit_diff,h=2)  # dos trimestres adelante
-cv_forecast_arima$mean
-
-# Revertir predicciones
-predicciones_cross_validation <- pred_diff$mean
-predicciones_cross_validation <- diffinv(predicciones_cross_validation,
-                                         differences = 2,
-                                         xi = tail(ipc_train,2))
-
-predicciones_cross_validation <- predicciones_cross_validation[-c(1:2)]
-
-# calculamos accuracy
-accuracy(ipc_test,predicciones_cross_validation)
-
-
-# graficamos
-autoplot(IPC_ts_trimestral_limpia, size = 0.6) +
-  autolayer(ts(predicciones_cross_validation, 
-               start=c(2021,3),
-               frequency = 4,
-               end = c(2022,2)),
-            size = 0.8) +
-  theme_minimal() + labs(
-    title = "Serie temporal original y predicciones con cross validation",
-    y = "PIB")  +
-  theme(legend.position = "none")
-
-
-
-f_auto_arima <- function(y, h) {
-  fit <- forecast::auto.arima(y)
-  pred <- forecast::forecast(fit, h = h)
-  return(pred$mean)
+f_arima <- function(x, h) {
+  forecast::forecast(forecast::arima(x, order = c(3,0,0),
+                                     seasonal= list(order = c(0,1,0),
+                                                    period=4)), h = h)
 }
 
+errores_arima <- forecast::tsCV(ipc_ts_estacionaria, 
+                               f_arima,
+                               h = 2,
+                               initial = 20)
+
+rmse_arima <- apply(errores_arima,2,mean,na.rm=T)
+rmse_arima <- abs(errores_arima)
+rmse_arima
+
+# graficamos
+df_rmse_arima <- data.frame(
+  Horizonte = 1:2,
+  RMSE = rmse_arima
+)
+
+# dev.off()
+ggplot(df_rmse_arima, aes(x = Horizonte, y = RMSE)) +
+  geom_line(color = "blue") +
+  geom_point(size = 3, color = "blue") +
+  labs(title = "Error según avanza el horizonte de predicción",
+       x = "Horizonte (h)",
+       y = "RMSE") +
+  theme_minimal()
 
 
-cv_auto <- tsCV(ipc_ts_estacionaria,f_auto_arima,h=2)
-Errorh<-apply(cv_auto,2,mean,na.rm=T)
+#-------------------------------------------------------------------------------
+#                                 SARIMA
+# ------------------------------------------------------------------------------
+f_sarima <- function(x, h) {
+  forecast::forecast(forecast::auto.arima(x,
+                                          stepwise = FALSE,
+                                          approximation = FALSE,
+                                          seasonal = T),
+                     h = h)
+}
 
+errores_sarima <- forecast::tsCV(ipc_ts_estacionaria, 
+                               f_sarima,
+                               h = 2)
 
+rmse_sarima <- apply(errores_sarima,2,mean,na.rm=T)
+rmse_sarima <- abs(rmse_sarima)
+rmse_sarima
 
+# graficamos
+df_rmse <- data.frame(
+  Horizonte = 1:2,
+  RMSE = rmse_sarima
+)
+
+# dev.off()
+ggplot(df_rmse, aes(x = Horizonte, y = RMSE)) +
+  geom_line(color = "blue") +
+  geom_point(size = 3, color = "blue") +
+  labs(title = "Error según avanza el horizonte de predicción",
+       x = "Horizonte (h)",
+       y = "RMSE") +
+  theme_minimal()
 
 
 
@@ -267,36 +279,108 @@ unempoloyment_ts_trimestral_limpia <- readRDS("DatosTransformados\\unempoloyment
 # ------------------------------------------------------------------------------
 #                         train/test igual que ipc
 # ------------------------------------------------------------------------------
-ms_train <- window(money_supply_ts_trimestral_limpia, start = c(2012,1), end = c(2021,4))
-ms_test  <- window(money_supply_ts_trimestral_limpia, start = c(2022,1), end = c(2022,2))
 
 st_m_train <- window(stock_market_ts_trimestral_limpia, start = c(2012,1), end = c(2021,4))
-st_m_test  <- window(stock_market_ts_trimestral_limpia, start = c(2022,1), end = c(2022,2))
+st_m_test  <- window(stock_market_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
+
+ms_train <- window(money_supply_ts_trimestral_limpia, start = c(2012,1), end = c(2021,4))
+ms_test  <- window(money_supply_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
 
 un_train <- window(unempoloyment_ts_trimestral_limpia, start = c(2012,1), end = c(2021,4))
-un_test  <- window(unempoloyment_ts_trimestral_limpia, start = c(2022,1), end = c(2022,2))
+un_test  <- window(unempoloyment_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
+
 
 # ------------------------------------------------------------------------------
 #                         convertimos estacionaria
 # ------------------------------------------------------------------------------
-# 1. money supply
-tsdisplay(money_supply_ts_trimestral_limpia) # alta tendencia, no tiene varianza ni estacionalidad
-autoplot(decompose(money_supply_ts_trimestral_limpia)) # no tiene estacionalidad
-var(decompose(money_supply_ts_trimestral_limpia)$seasonal) / var(decompose(money_supply_ts_trimestral_limpia)$x)
-# 3.213563e-06 valor muy bajo --> indica que no tiene apenas estacionalidad
+# 1. stock market
+tsdisplay(st_m_train) # sobre todo tiene tendencia
+autoplot(decompose(st_m_train)) # no tiene estacionalidad fuerte
+var(decompose(st_m_train)$seasonal) / var(decompose(st_m_train)$x)
+# 0.002496544 valor muy bajo --> indica que no tiene apenas estacionalidad
 
 # diferenciamos para quitarle la tendencia
-tsdisplay(diff(money_supply_ts_trimestral_limpia)) # aun tiene tendencia
-tsdisplay(diff(diff(money_supply_ts_trimestral_limpia))) # observamos que apenas tiene tendencia
-autoplot(decompose(diff(diff(money_supply_ts_trimestral_limpia))))
+tsdisplay(diff(st_m_train)) # aun tiene tendencia
+tsdisplay(diff(diff(st_m_train))) # observamos que apenas tiene tendencia
+autoplot(decompose(diff(diff(st_m_train))))
+# probamos con logaritmo para quitarle la varianza
+tsdisplay(diff(log(st_m_train)))
+tsdisplay(diff(diff(log(st_m_train)))) # asi quitamos la tendencia y la varianza pero con una diferencia es suficiente
 
 # pasamos el test
-test_estacionaria(diff(diff(money_supply_ts_trimestral_limpia))) #pasa el test
+test_estacionaria(diff(log(st_m_train))) #pasa los tres tests
+# guardamos
+st_train_estacionaria <- diff(log(st_m_train))
+
+# 2. MONEY SUPPLY
+tsdisplay(ms_train) # alta tendencia, no parece tener ni estacionalidad ni varianza
+autoplot(decompose(ms_train)) # no tiene estacionalidad 
+var(decompose(ms_train)$seasonal) / var(decompose(ms_train)$x)
+#  7.40374e-05 valor muy bajo --> indica que no tiene apenas estacionalidad
+
+# diferenciamos para quitarle la tendencia
+tsdisplay(diff(ms_train)) # aun tiene tendencia pero vemos que tambien tiene estacionalidad al diferenciarlo 
+tsdisplay(diff(ms_train,lag=4))
+tsdisplay(diff(diff(ms_train,lag=4))) # observamos que apenas tiene tendencia y se ha conseguido obtener ruido blanco
 
 
+# pasamos el test
+test_estacionaria(diff(diff(ms_train,lag=4))) #pasa dos tests
+# guardamos
+ms_train_estacionaria <- diff(diff(ms_train,lag=4))
+
+# UNEMPLOYMENT RATE
+tsdisplay(un_train)
+autoplot(decompose(un_train)) # alta estacionalidad y tendencia al final
+var(decompose(un_train)$seasonal) / var(decompose(un_train)$x)
+# 0.2150897 valor alto, tiene estacionalidad en lag = 4
+
+# quitamos estacionalidad
+gglagplot(un_train)
+gglagplot(diff(un_train)) # lag = 4
+tsdisplay(diff(un_train,lag=4)) # le hemos quitado la estacionalidad
+
+# probamos diferenciando
+tsdisplay(diff(diff(un_train,lag=4))) # no hay mejora y no pasa el test estacionario
+test_estacionaria(diff(diff(un_train,lag=4)))
+
+# pasamos test
+test_estacionaria(diff(un_train,lag=4)) # pasa dos tests
+
+# guardamos
+un_train_estacionario <- diff(un_train,lag=4)
+
+# ------------------------------------------------------------------------------
+#                         juntamos en un data frame
+# ------------------------------------------------------------------------------
+# train
+variables_exo_train <- cbind(st_train_estacionaria,
+                             ms_train_estacionaria,
+                             un_train_estacionario)
+
+# se quitan los valores que se han perdido por las diferencias aplicadas
+variables_exo_train <- na.omit(variables_exo_train)
+start(variables_exo_train)
+start(pib_ts_2_train)
 
 
+# test
+variables_exo_test <- cbind(st_m_test,
+                            ms_test,
+                            un_test)
 
+variables_exo_test[2,1] <- 61
+variables_exo_test[2,2] <- 625
 
+# ------------------------------------------------------------------------------
+#                         creamos modelo arimax
+# ------------------------------------------------------------------------------
+arimax_ipc <- auto.arima(ipc_ts_estacionaria_arimax, xreg = variables_exo_train)
+forecast_ipc_arimax<- forecast(arimax_ipc, 
+                               xreg= variables_exo_test,
+                               h = length(ipc_test), 
+                               level = 90)
 
+forecast_ipc_arimax$mean
+checkresiduals(arimax_ipc)
 
