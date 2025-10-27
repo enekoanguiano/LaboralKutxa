@@ -270,11 +270,11 @@ gf_unemployment_outlier <- autoplot(unempoloyment_ts_trimestral_limpia, series="
   theme_minimal()
 
 ######################### GUARDAR LAS SERIES LIMPIAS ###########################
-saveRDS(PIB_ts_trimestral_limpia, "Datos/DatosTransformados/PIB_ts_trimestral_limpia.rds")
-saveRDS(IPC_ts_trimestral_limpia, "Datos/DatosTransformados/IPC_ts_trimestral_limpia.rds")
-saveRDS(stock_market_ts_trimestral_limpia, "Datos/DatosTransformados/stock_market_ts_trimestral_limpia.rds")
-saveRDS(unempoloyment_ts_trimestral_limpia, "Datos/DatosTransformados/unempoloyment_ts_trimestral_limpia.rds")
-saveRDS(money_supply_ts_trimestral_limpia, "Datos/DatosTransformados/money_supply_ts_trimestral_limpia.rds")
+saveRDS(PIB_ts_trimestral_limpia, "DatosTransformados/PIB_ts_trimestral_limpia.rds")
+saveRDS(IPC_ts_trimestral_limpia, "DatosTransformados/IPC_ts_trimestral_limpia.rds")
+saveRDS(stock_market_ts_trimestral_limpia, "DatosTransformados/stock_market_ts_trimestral_limpia.rds")
+saveRDS(unempoloyment_ts_trimestral_limpia, "DatosTransformados/unempoloyment_ts_trimestral_limpia.rds")
+saveRDS(money_supply_ts_trimestral_limpia, "DatosTransformados/money_supply_ts_trimestral_limpia.rds")
 
 
 ############################# GUARDAR GRAFICOS #################################
