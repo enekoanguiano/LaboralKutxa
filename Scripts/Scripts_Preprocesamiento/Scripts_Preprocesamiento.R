@@ -229,11 +229,12 @@ outliers_df <- tsoutliers(PIB_ts_trimestral) %>% as.data.frame()
 outliers_df$time <- time(PIB_ts_trimestral)[outliers_df$index]
 
 # Gráfico
-gf_pib_outlier <- autoplot(PIB_ts_trimestral_limpia, series="clean", color='red', lwd=0.9) +
-  autolayer(PIB_ts_trimestral, series="original", color='gray', lwd=1) +
-  geom_point(data = outliers_df, aes(x=time, y=replacements), col='blue') +
+gf_pib_outlier <- autoplot(PIB_ts_trimestral_limpia, series="clean", color='#9B2D20', lwd=0.9) +
+  autolayer(PIB_ts_trimestral, series="original", color='grey', lwd=1) +
+  geom_point(data = outliers_df, aes(x=time, y=replacements), col='#5F1F5E') +
   labs(x = "Tiempo", y = "PIB Canadá (trimestral)") +
-  theme_minimal()
+  theme_minimal() + labs(
+    title = "Corrección de outliers PIB")
 
 # --- MONEY SUPPLY:
 tsoutliers(money_supply_ts_trimestral) # detecta el outlier 
@@ -262,10 +263,11 @@ outliers_df <- tsoutliers(unempoloyment_ts_trimestral) %>% as.data.frame()
 outliers_df$time <- time(unempoloyment_ts_trimestral)[outliers_df$index]
 
 # Gráfico
-gf_unemployment_outlier <- autoplot(unempoloyment_ts_trimestral_limpia, series="clean", color='red', lwd=0.9) +
+gf_unemployment_outlier <- autoplot(unempoloyment_ts_trimestral_limpia, series="clean", color='#9B2D20', lwd=0.9) +
   autolayer(unempoloyment_ts_trimestral, series="original", color='gray', lwd=1) +
-  geom_point(data = outliers_df, aes(x=time, y=replacements), col='blue') +
-  labs(x = "Tiempo", y = "UNEMPLOYMENT RATE Canadá (trimestral)") +
+  geom_point(data = outliers_df, aes(x=time, y=replacements), col='#5F1F5E') +
+  labs(x = "Tiempo", y = "UNEMPLOYMENT RATE Canadá (trimestral)",
+       title= "Corrección de outliers unemployment rate") +
   theme_minimal()
 
 ######################### GUARDAR LAS SERIES LIMPIAS ###########################
