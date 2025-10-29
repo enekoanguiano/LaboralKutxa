@@ -13,12 +13,11 @@ GastoPublico$observation_date <- as.Date(GastoPublico$observation_date)
 GastoPublico$Year <- year(GastoPublico$observation_date)
 GastoPublico$Month <- month(GastoPublico$observation_date)
 
-colores_laboral_kutxa <- c("Verde" = "#84BD00", "Magenta" = "#9B2D20", "Morado" = "#5F1F5E")
+colores_laboral_kutxa <- c("Verde" = "#84BD00", "Magenta" = "#9B2D20", "Morado" = "#5F1F5E", "Gris" = "#F5F5F5")
 
 # ==============================================
-# Deficit_fiscal
+# Deficit fiscal
 # ==============================================
-
 
 Deficit_fiscal$observation_date <- as.Date(Deficit_fiscal$observation_date, format = "%Y-%m-%d")
 
@@ -36,16 +35,15 @@ fig1 <- plot_ly(
 
 fig1 <- fig1 %>%
   layout(
-    title = "Déficit fiscal de Canadá (% del PIB)",
+    title = list(text = "Déficit fiscal de Canadá (% del PIB)", y = 0.95),
     xaxis = list(title = "Año"),
     yaxis = list(title = "Déficit (% del PIB)"),
-    hovermode = "x unified",
-    plot_bgcolor = colores_laboral_kutxa["Gris"]
+    hovermode = "x unified"
   )
 fig1
 
 # ==============================================
-# DeudaPublica_delPIB_
+# Deuda publica (% del PIB)
 # ==============================================
 
 DeudaPublica_delPIB_$observation_date <- as.Date(DeudaPublica_delPIB_$observation_date, format = "%Y-%m-%d")
@@ -61,17 +59,17 @@ fig2 <- plot_ly(
                 "<br>Deuda (% del PIB):", round(DEBTTLCAA188A, 2))
 )
 
-fig2 <- fig2 %>% layout(
-  title = "Deuda pública de Canadá (% del PIB)",
-  xaxis = list(title = "Año"),
-  yaxis = list(title = "Deuda (% del PIB)"),
-  hovermode = "x unified",
-  plot_bgcolor = colores_laboral_kutxa["Gris"]
-)
+fig2 <- fig2 %>%
+  layout(
+    title = list(text = "Deuda pública de Canadá (% del PIB)", y = 0.95),
+    xaxis = list(title = "Año"),
+    yaxis = list(title = "Deuda (% del PIB)"),
+    hovermode = "x unified"
+  )
 fig2
 
 # ==============================================
-# Gasto_publico%
+# Gasto publico (% del PIB)
 # ==============================================
 
 GastoPublico$Year  <- as.numeric(as.character(GastoPublico$Year))
@@ -105,28 +103,24 @@ df_combinado <- left_join(GastoPublico_filtrado, Columna_pib_ipc_completa,
 df_combinado <- df_combinado %>%
   mutate(gasto_publico_billions = NAEXKP03CAQ189S / 1e9)
 
-
-#Si hacemos el gasto publico/PIB*100 nos da el porcentaje que nos indica que tan grande es el gasto publico en la economia 
 df_combinado <- df_combinado %>%
   mutate(gasto_pct_pib = (gasto_publico_billions / GDP.billion.currency.units) * 100)
 
-df_combinado$gasto_pct_pib
-
-#Añadimos una columna fecha para que a la hora de graficar el grafico se vea bien
 df_combinado <- df_combinado %>%
   mutate(fecha = as.Date(paste0(Year, "-", (trimestre-1)*3 + 1, "-01")))
 
 fig3 <- plot_ly(df_combinado, 
-               x = ~fecha, 
-               y = ~gasto_pct_pib, 
-               type = 'scatter', 
-               mode = 'lines+markers',
-               line = list(color = colores_laboral_kutxa["Verde"]),
-               marker = list(size = 6, color = colores_laboral_kutxa["Magenta"])) %>%
-  layout(title = "Evolución del Gasto Público como % del PIB",
-         xaxis = list(title = "Año"),
-         yaxis = list(title = "% del PIB"),
-         plot_bgcolor = colores_laboral_kutxa["Gris"])
+                x = ~fecha, 
+                y = ~gasto_pct_pib, 
+                type = 'scatter', 
+                mode = 'lines+markers',
+                line = list(color = colores_laboral_kutxa["Verde"]),
+                marker = list(size = 6, color = colores_laboral_kutxa["Magenta"])) %>%
+  layout(
+    title = list(text = "Evolución del Gasto Público como % del PIB", y = 0.95),
+    xaxis = list(title = "Año"),
+    yaxis = list(title = "% del PIB")
+  )
 
 fig3
 
