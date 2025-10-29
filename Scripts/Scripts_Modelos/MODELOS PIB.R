@@ -10,6 +10,7 @@ library(gridExtra)
 library(plotly)
 library(tseries)
 library(gt)
+library(cowplot)
 
 # ------------------------------------------------------------------------------
 #                    CARGAMOS LAS SERIES TEMPORALES LIMPIAS
@@ -69,13 +70,13 @@ tsdisplay(diff(diff(log_pib))) #mejor
 #--------------------------  3. estacionalidad
 gglagplot(log_pib)
 gglagplot(diff(log_pib))
-tsdisplay(diff(diff(log_pib,lag=4))) # le hemos quitado la estacionalidad
+autoplot(decompose(log_pib))
+tsdisplay(diff(diff(diff(log_pib,lag=4))))# le hemos quitado la estacionalidad
 
 # ---------------------- pasamos el test y guardamos
 log_pib <- log(PIB_train)
-pib_ts_2_train <- diff(diff(log_pib,lag=4))
-pib_ts_2_train 
-test_estacionaria(pib_ts_2_train)
+pib_ts_estacionaria <- diff(diff(log(PIB_train),lag=4))
+test_estacionaria(pib_ts_estacionaria)
 
 # ------------------------------------------------------------------------------
 #                GUARDAMOS VALORES PARA LAS REVERSIONES DE DESPUÉS
@@ -91,8 +92,8 @@ ultimos_4_valores <- tail(log_pib,4)  # para revertir diff estacional
 
 ############################### MODELO AUTO ARIMA ##############################
 modelo_auto_PIB <- auto.arima(
-  pib_ts_2_train,
- seasonal = FALSE)
+  pib_ts_estacionaria,
+ seasonal = FALSE, d=0, D=0)
 summary(modelo_auto_PIB)
 n <- checkresiduals(modelo_auto_PIB) 
 if (n$p.value>0.05){
@@ -152,9 +153,9 @@ autoplot(PIB_ts_trimestral_limpia, size = 0.6)+
 # ------------------------------------------------------------------------------
 #                      ELECCION DE PARAMETROS + MODELO
 # ------------------------------------------------------------------------------
-tsdisplay(pib_ts_2_train) 
+tsdisplay(pib_ts_estacionaria) 
 
-modelo_PIB_manual <- Arima(pib_ts_2_train,
+modelo_PIB_manual <- Arima(pib_ts_estacionaria,
                            order = c(1,0,0),
                            seasonal = list(order = c(0,0,0),
                            period = 4))
@@ -219,7 +220,7 @@ grafico_arima_pib <- autoplot(PIB_ts_trimestral_limpia, size = 0.6) +
 # ------------------------------------------------------------------------------
 #                        SARIMA (AUTO CON ESTACIONALIDAD)
 # ------------------------------------------------------------------------------
-modelo_PIB_sarima <- auto.arima(pib_ts_2_train, seasonal = T)
+modelo_PIB_sarima <- auto.arima(pib_ts_estacionaria, seasonal = T)
 summary(modelo_PIB_sarima)
 checkresiduals(modelo_PIB_sarima)
 
@@ -291,10 +292,10 @@ unempoloyment_ts_trimestral_limpia <- readRDS("DatosTransformados\\unempoloyment
 
 st_m_train <- window(stock_market_ts_trimestral_limpia, start = c(2014,1), end = c(2021,4))
 st_m_test  <- window(stock_market_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
- 
+
 ms_train <- window(money_supply_ts_trimestral_limpia, start = c(2014,1), end = c(2021,4))
 ms_test  <- window(money_supply_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
- 
+
 un_train <- window(unempoloyment_ts_trimestral_limpia, start = c(2014,1), end = c(2021,4))
 un_test  <- window(unempoloyment_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3))
 
@@ -381,9 +382,9 @@ variables_exo_train <- cbind(st_train_estacionaria,
 # se quitan los valores que se han perdido por las diferencias aplicadas
 variables_exo_train <- na.omit(variables_exo_train)
 start(variables_exo_train)
-start(pib_ts_2_train)
+start(pib_ts_estacionaria)
 
-# quitamos valores que no hay en PIB en las variables exogenas (quitamos los valores anteriores de 2019 Q2)
+# quitamos valores que no hay en PIB en las variables exogenas 
 variables_exo_train <- window(variables_exo_train, start = c(2015,2))
 
 
@@ -398,7 +399,7 @@ colnames(variables_exo_test) <- colnames(variables_exo_train)
 # ------------------------------------------------------------------------------
 #                      creamos modelo arimax con auto arima
 # ------------------------------------------------------------------------------
-arimax_pib <- auto.arima(pib_ts_2_train, xreg = variables_exo_train)
+arimax_pib <- auto.arima(pib_ts_estacionaria, xreg = variables_exo_train)
 
 
 # HAY QUE REVERTIR LOS DE TEST PERO COMO AL DIFERNCIARLO PERDEMOS VALORES,
@@ -486,16 +487,16 @@ grafico_arimax_auto_pib <- autoplot(PIB_ts_trimestral_limpia, size = 0.6) +
 # ------------------------------------------------------------------------------
 #                creamos modelo arimax con arima (mismos parametros)
 # ------------------------------------------------------------------------------
-arimax_pib_arima <- Arima(pib_ts_2_train, order = c(1,0,0),
-                    seasonal = list(order = c(0,0,0),
-                                    period = 4),
-                      xreg = variables_exo_train)
+arimax_pib_arima <- Arima(pib_ts_estacionaria, order = c(1,0,0),
+                          seasonal = list(order = c(0,0,0),
+                                          period = 4),
+                          xreg = variables_exo_train)
 
 
 forecast_pib_arimax_arima <- forecast(arimax_pib_arima, 
-                               xreg= variables_exo_test_est,
-                               h = length(PIB_test), 
-                               level = 90)
+                                      xreg= variables_exo_test_est,
+                                      h = length(PIB_test), 
+                                      level = 90)
 
 predicciones_arimax_arima <- forecast_pib_arimax_arima$mean
 checkresiduals(arimax_pib_arima)
@@ -546,7 +547,7 @@ grafico_arimax_arima_pib <- autoplot(PIB_ts_trimestral_limpia, size = 0.6) +
 ################################ MODELOS VAR ###################################
 # PARA VARS JUNTAMOS TODOS LOS DATOS EN UN MISMO DF
 
-df_vars <- cbind(pib_ts_2_train,variables_exo_train)
+df_vars <- cbind(pib_ts_estacionaria,variables_exo_train)
 df_vars <- data.frame(lapply(df_vars, as.numeric))
 df_vars <- as.matrix(df_vars)
 
@@ -573,7 +574,7 @@ pred_var <- predict(modelo_var_pib, n.ahead = length(PIB_test), ci = 0.90)
 
 # ver resultados
 pred_var
-predicciones_vars_pib <- pred_var$fcst$pib_ts_2_train
+predicciones_vars_pib <- pred_var$fcst$pib_ts_estacionaria
 predicciones_vars_pib <- predicciones_vars_pib[, "fcst"]
 
 # ------------------------------------------------------------------------------
@@ -610,6 +611,73 @@ autoplot(PIB_ts_trimestral_limpia, size = 0.6) +
     y = "PIB")  +
   theme(legend.position = "none")
 
+################################ MODELOS VAR ###################################
+# PARA VARS JUNTAMOS TODOS LOS DATOS EN UN MISMO DF
+
+df_vars <- cbind(pib_ts_estacionaria,variables_exo_train)
+df_vars <- data.frame(lapply(df_vars, as.numeric))
+df_vars <- as.matrix(df_vars)
+
+# seleccionamos p optimo
+VARselect(df_vars, lag.max = 3, type = "none") # no funcion
+
+# ------------------------------------------------------------------------------
+#                                modelo
+# ------------------------------------------------------------------------------
+modelo_var_pib <- VAR(df_vars, p = 2, type = "none")
+summary(modelo_var_pib)
+
+
+# verificamos autocorrelacion y estabilidad
+serial.test(modelo_var_pib, lags.pt = 10, type = "PT.asymptotic")
+stability(modelo_var_pib)
+
+# ------------------------------------------------------------------------------
+#                               predicciones
+# ------------------------------------------------------------------------------
+
+# predicción VAR con horizonte igual al tamaño del test
+pred_var <- predict(modelo_var_pib, n.ahead = length(PIB_test), ci = 0.90)
+
+# ver resultados
+pred_var
+predicciones_vars_pib <- pred_var$fcst$pib_ts_estacionaria
+predicciones_vars_pib <- predicciones_vars_pib[, "fcst"]
+
+# ------------------------------------------------------------------------------
+#                                 revertimos
+# ------------------------------------------------------------------------------
+pred_rev1 <- diffinv(predicciones_vars_pib,
+                     differences = 1, 
+                     xi = ultimo_valor_diff)
+pred_rev1 <- pred_rev1[-1]  # eliminar el valor inicial que diffinv agrega
+
+# Revertir la diferencia estacional (lag = 4)
+pred_rev2 <- diffinv(pred_rev1, 
+                     lag = 4, 
+                     differences = 1, 
+                     xi = ultimos_4_valores)
+pred_rev2 <- pred_rev2[-(1:4)]  # eliminar los valores iniciales (4)
+
+# Revertir el Box-Cox
+predicciones_vars_revertido_pib <- exp(pred_rev2)
+
+
+# ------------------------------------------------------------------------------
+#                         accuracy y graficamos
+# ------------------------------------------------------------------------------
+accuracy(predicciones_vars_revertido_pib,PIB_test)
+autoplot(PIB_ts_trimestral_limpia, size = 0.6) +
+  autolayer(ts(predicciones_vars_revertido_pib, 
+               start=c(2021,3),
+               frequency = 4,
+               end = c(2022,3)),
+            size = 0.8) +
+  theme_minimal() + labs(
+    title = "Serie temporal original y predicciones con el modelo VARS",
+    y = "PIB")  +
+  theme(legend.position = "none")
+
 
 ############################# ELEGIMOS MEJOR MODELO ############################
 
@@ -636,86 +704,45 @@ rownames(tabla_comparativa_pib) <- c("Modelo auto arima (0,1,0)",
                                      "Modelo arimax auto",
                                      "Modelo Arimax(1,0,0)(0,0,0)[4]",
                                      "Modelo Vars")
-# vamos a añadir también los coeficientes AICc y BIC de cada modelo
-modelo_auto_PIB #AICc=-142.22   BIC=-141.08
-modelo_PIB_manual #AICc=-141.11   BIC=-138.26
-modelo_PIB_sarima # AICc=-143.35   BIC=-140.51
-arimax_pib #AICc=-135.26   BIC=-131.9
-arimax_pib_arima #AICc=-133.03   BIC=-129.46
-str(modelo_var_pib)
-summary(modelo_var_pib)
 
-AICc <- c(-142.22,-141.11, -143.35,-135.26,-133.03,0)
-BIC <- c(-141.08,-138.26,-140.51,-131.9,-129.46,0)
-tabla_comparativa_pib <- cbind(tabla_comparativa_pib,AICc,BIC) # ELEGIMOS MODELO ARIMA
+# vamos a añadir también los coeficientes AIC cada modelo
 
+AIC(modelo_auto_PIB)
+AIC(modelo_PIB_manual)
+AIC(modelo_PIB_sarima)
+AIC(arimax_pib)
+AIC(arimax_pib_arima)
 
-# ------------------------------------------------------------------------------
-#                         AUTOPLOT Y AUTOLAYER
-# ------------------------------------------------------------------------------
-autoplot(PIB_ts_trimestral_limpia, colour = "grey",
-         size = 0.5) +
-  autolayer(ts(pred_PIB_original, start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series = "Modelo auto.arima",
-            size = 0.8) +
-  autolayer(ts(pred_PIB_manual_revertido,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo arima",
-            size = 0.8) +
-  autolayer(ts(pred_PIB_sarima_revertido,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo sarima",
-            size = 0.8) +
-  autolayer(ts(predicciones_arimax_revertido,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo arimax (auto arima)",
-            size = 0.8)  + 
-  autolayer(ts(predicciones_arimax_revertido_arima,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo arimax (arima)",
-            size = 0.8) + 
-  autolayer(ts(predicciones_vars_revertido_pib,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo arimax (arima)",
-            size = 0.8) +
-  ggtitle("Comparación de ajustes al PIB") +
-  ylab("PIB") + xlab("Tiempo") +
-  guides(colour=guide_legend(title="Modelos")) + theme_minimal()
+AIC <- c(-142.3805,-142.1518, -144.395,-137.0821,-137.2325,0)
+tabla_comparativa_pib <- cbind(tabla_comparativa_pib,AIC) # ELEGIMOS MODELO ARIMA
 
 
 # ------------------------------------------------------------------------------
-#                    TABLA VISUAL DE MAPE, AICC, BIC
+#                  TABLA VISUAL DE MAPE, AIC, RMSE, MAE, ME 
 # ------------------------------------------------------------------------------
 
-# Seleccionar solo las columnas que te interesan
-tabla_comparativa_pib <- as.data.frame(tabla_comparativa_pib)
-tabla_comparativa_pib$Modelo <- rownames(tabla_comparativa_pib)
-tabla <- tabla_comparativa_pib[, c("Modelo", "MAPE", "AICc", "BIC")]
+# Convertir a data.frame y agregar columna Modelo
+tabla <- as.data.frame(tabla_comparativa_pib)
+tabla$Modelo <- rownames(tabla)
 
-tabla <- tabla_comparativa_pib[, c("MAPE", "AICc", "BIC")]
-
-# Crear una columna con el nombre de los modelos si no está como columna
-tabla$Modelo <- rownames(tabla_comparativa_pib)
-
-# Reordenar columnas para que el modelo aparezca primero
-tabla <- tabla[, c("Modelo", "MAPE", "AICc", "BIC")]
+# Reordenar columnas: Modelo primero, AIC al final
+tabla <- tabla[, c("Modelo", "MAPE", "ME", "MAE", "RMSE", "AIC")]
 
 # Crear la tabla con gt
 gt_tabla <- tabla %>%
   gt() %>%
   tab_header(
     title = md("**Comparativa de Modelos ARIMA / ARIMAX / VARS**"),
-    subtitle = "Indicadores: MAPE, AICc y BIC"
+    subtitle = "Indicadores: MAPE, ME, MAE, RMSE, AIC"
   ) %>%
   fmt_number(
-    columns = c(MAPE, AICc, BIC),
+    columns = c(MAPE, ME, MAE, RMSE, AIC),
     decimals = 3
   ) %>%
   data_color(
-    columns = c(MAPE, AICc, BIC),
+    columns = c(MAPE, ME, MAE, RMSE, AIC),
     colors = scales::col_numeric(
-      palette = c("#00BFC4", "#F8766D", "#7CAE00"), # tu paleta aquí 💅
+      palette = c("#00BFC4", "#F8766D", "#7CAE00"),
       domain = NULL
     )
   ) %>%
@@ -739,31 +766,115 @@ gt_tabla <- tabla %>%
 # Mostrar la tabla
 gt_tabla
 
+############################## CROSS VALIDATION ################################
+# al ver que las variables exogenas no tienen correlacion y los indicadores son bastante
+# peores, se va a realizar el cross validation para los modelos, autoarima, arima y sarima
+# pero sobre las unidades estacionarias porque solo nos interesa comparar estos modelos
+
+
 # ------------------------------------------------------------------------------
-#                        GRAFICO VISUAL DE MAPE, AICC Y BIC
+#                                CREAMOS FUNCIONES
 # ------------------------------------------------------------------------------
-# Convertir a data.frame por si acaso
-tabla_comparativa_pib <- as.data.frame(tabla_comparativa_pib)
-tabla_comparativa_pib$Modelo <- rownames(tabla_comparativa_pib)
 
-# Seleccionar las columnas que nos interesan
-tabla_plot <- tabla_comparativa_pib[, c("Modelo", "MAPE", "AICc", "BIC")]
-# Paleta personalizada
-colores <- c("#00BFC4", "#F8766D", "#7CAE00")
+f_auto_arima <- function(x,h){ 
+  prediccion <- forecast(auto.arima(x, seasonal=F),h) 
+  return(prediccion)
+}
 
-# Gráfico MAPE
-g1 <- ggplot(tabla_plot, aes(x = reorder(Modelo, MAPE), y = MAPE, fill = Modelo)) +
-  geom_col(width = 0.6, show.legend = FALSE) +
-  coord_flip() +
-  geom_text(aes(label = round(MAPE, 2)), vjust = -0.5, size = 3.5) +
-  scale_fill_manual(values = colores) + 
-  labs(title = "MAPE (Error porcentual medio absoluto)",
-       x = "", y = "MAPE (%)") +
-  theme_minimal(base_size = 13) +
-  theme(plot.title = element_text(face = "bold", size = 14),
-        axis.text.y = element_text(size = 10))
+f_arima <- function(x,h){
+  prediccion <- forecast(Arima(x,order=c(1,0,0)),h)
+  return(prediccion)
+}
+
+f_sarima <- function(x,h){ 
+  prediccion <- forecast(auto.arima(x, seasonal=T),h) 
+  return(prediccion)
+}
 
 
+# ------------------------------------------------------------------------------
+#                  TSCV Y METRICAS: RMSE, MAE, ME 
+# ------------------------------------------------------------------------------
+
+# auto arima:
+tscv_pib_AUTO <- tsCV(pib_ts_estacionaria,f_auto_arima,h=3)
+tscv_pib_AUTO
+# MAE
+mae_pib_auto <- colMeans(abs(tscv_pib_AUTO), na.rm = TRUE)
+
+# RMSE
+rmse_pib_auto <- sqrt(colMeans(tscv_pib_AUTO^2, na.rm = TRUE))
+
+# ME
+me_pib_auto <-colMeans(tscv_pib_AUTO, na.rm = TRUE)
+
+
+# arima manual
+tscv_pib_manual <- tsCV(pib_ts_estacionaria,f_arima,h=3)
+tscv_pib_manual
+
+# MAE
+mae_pib_manual <- colMeans(abs(tscv_pib_manual), na.rm = TRUE)
+
+# RMSE
+rmse_pib_manual <- sqrt(colMeans(tscv_pib_manual^2, na.rm = TRUE))
+
+# ME
+me_pib_manual <-colMeans(tscv_pib_manual, na.rm = TRUE)
+
+#  sarima
+tscv_pib_sarima <- tsCV(pib_ts_estacionaria,f_sarima,h=3)
+tscv_pib_sarima
+
+# MAE
+mae_pib_sarima <- colMeans(abs(tscv_pib_sarima), na.rm = TRUE)
+
+# RMSE
+rmse_pib_sarima <- sqrt(colMeans(tscv_pib_sarima^2, na.rm = TRUE))
+
+# ME
+me_pib_sarima <-colMeans(tscv_pib_sarima, na.rm = TRUE)
+
+# ------------------------------------------------------------------------------
+#                   JUNTAMOS EN UNA TABLA Y ELEGIMOS MODELO
+# ------------------------------------------------------------------------------
+# Definir horizontes
+horizontes <- 1:3
+
+# Crear data.frame combinando todos los modelos y métricas
+tabla_comparativa_cross_validation <- data.frame(
+  Modelo    = rep(c("Auto ARIMA", "ARIMA manual", "SARIMA"), each = length(horizontes)),
+  Horizonte = rep(horizontes, times = 3),
+  RMSE      = c(rmse_pib_auto, rmse_pib_manual, rmse_pib_sarima),
+  MAE       = c(mae_pib_auto, mae_pib_manual, mae_pib_sarima),
+  ME        = c(me_pib_auto, me_pib_manual, me_pib_sarima)
+)
+
+# Mostrar tabla
+tabla_comparativa_cross_validation
+
+# Crear tabla comparativa consolidada
+tabla_comparativa <- data.frame(
+  Horizonte = 1:3,
+  
+  # RMSE
+  RMSE_AutoARIMA = rmse_pib_auto,
+  RMSE_ARIMA     = rmse_pib_manual,
+  RMSE_SARIMA    = rmse_pib_sarima,
+  
+  # MAE
+  MAE_AutoARIMA = mae_pib_auto,
+  MAE_ARIMA     = mae_pib_manual,
+  MAE_SARIMA    = mae_pib_sarima,
+  
+  # ME
+  ME_AutoARIMA = me_pib_auto,
+  ME_ARIMA     = me_pib_manual,
+  ME_SARIMA    = me_pib_sarima
+)
+
+# Mostrar tabla
+tabla_comparativa
 
 
 ############################ PREDICCIONES REALES ###############################
@@ -808,18 +919,23 @@ pred_rev2 <- pred_rev2[-(1:4)]  # eliminar los valores iniciales (4)
 # Revertir el logaritmo
 prediccion_pib_2022_4 <- exp(pred_rev2) ; prediccion_pib_2022_4
 
-# 5. CALCULAMOS LOS LIMITES INFERIORES Y SUPERIORES REVERTIENDO DE LA MISMA MANERA
+
+######################### GRAFICAMOS #######################
+
+library(forecast)
+library(ggplot2)
+
 # limite inferior
 limite_inferior_pib <- diffinv(forecast_PIB$lower[1], 
-                           differences = 1, 
-                           lag=1,
-                           xi = ultimo_valor_pib)
+                               differences = 1, 
+                               lag=1,
+                               xi = ultimo_valor_pib)
 limite_inferior_pib <- limite_inferior_pib[-1]
 
 limite_inferior_pib <- diffinv(limite_inferior_pib, 
-                     lag = 4, 
-                     differences = 1, 
-                     xi = ultimos_4_valores_pib)
+                               lag = 4, 
+                               differences = 1, 
+                               xi = ultimos_4_valores_pib)
 limite_inferior_pib <- limite_inferior_pib[-(1:4)]  # eliminar los valores iniciales (4)
 
 limite_inferior_pib <- exp(limite_inferior_pib); limite_inferior_pib
@@ -839,53 +955,92 @@ limite_superior_pib <- limite_superior_pib[-(1:4)]  # eliminar los valores inici
 
 limite_superior_pib <- exp(limite_superior_pib); limite_superior_pib
 
-# --- GRÁFICO ---
+################################## GRAFICAMOS ##################################
+# --- DataFrames de PIB ---
+df_pib_total <- data.frame(
+  Trimestre = as.numeric(time(PIB_ts_trimestral_limpia)),
+  PIB = as.numeric(PIB_ts_trimestral_limpia)
+)
 
-# Eje de tiempo de la serie
-tiempo_hist <- time(PIB_ts_trimestral_limpia)
+df_pib_forecast <- data.frame(
+  Trimestre = seq(max(time(PIB_ts_trimestral_limpia)) + 0.25,
+                  by = 0.25, length.out = 1),
+  Prediccion = prediccion_pib_2022_4,
+  Lower = limite_inferior_pib,
+  Upper = limite_superior_pib
+)
 
-# Próximo trimestre correctamente ubicado (Q+1)
-delta_t <- 1/4
-tiempo_pred <- tail(tiempo_hist, 1) + delta_t
+# Banda de predicción
+df_pib_band <- data.frame(
+  Trimestre = c(df_pib_forecast$Trimestre - 0.1, df_pib_forecast$Trimestre + 0.1),
+  ymin = rep(df_pib_forecast$Lower, 2),
+  ymax = rep(df_pib_forecast$Upper, 2)
+)
 
-# Gráfico base
-plot(PIB_ts_trimestral_limpia,
-     type="l", col="black", lwd=2,
-     xlab="Tiempo (Años)", ylab="IPC",
-     main="PIB: Predicción y Límites (Q4 2022)",
-     ylim=c(min(PIB_ts_trimestral_limpia, limite_inferior_pib)*0.98, 850),
-     xlim=c(floor(min(tiempo_hist)), 2024),
-     xaxt="n")
+# Colores Laboral Kutxa
+colores_laboral_kutxa <- c(
+  "Verde" = "#76B82A",
+  "Magenta" = "#C10E5C"
+)
 
-# Eje X hasta 2024
-axis(1, at=seq(floor(min(tiempo_hist)), 2024, by=1), las=2)
+# --- Gráfico principal ---
+p_pib_main <- ggplot() +
+  geom_line(data = df_pib_total, aes(x = Trimestre, y = PIB),
+            color = colores_laboral_kutxa["Verde"], linewidth = 1) +
+  geom_ribbon(data = df_pib_band,
+              aes(x = Trimestre, ymin = ymin, ymax = ymax),
+              fill = colores_laboral_kutxa["Magenta"], alpha = 0.2) +
+  geom_errorbar(data = df_pib_forecast,
+                aes(x = Trimestre, ymin = Lower, ymax = Upper),
+                color = colores_laboral_kutxa["Magenta"], width = 0.05, linewidth = 1) +
+  geom_point(data = df_pib_forecast,
+             aes(x = Trimestre, y = Prediccion),
+             color = colores_laboral_kutxa["Magenta"], size = 3) +
+  labs(
+    title = "Predicción del PIB 2022 Q4",
+    x = "Trimestre",
+    y = "PIB"
+  ) +
+  theme_minimal()
 
-# --- Predicción: punto azul + etiqueta ---
-points(tiempo_pred, prediccion_pib_2022_4, col="blue", pch=19, cex=1.8)
-text(tiempo_pred, prediccion_pib_2022_4,
-     labels = round(prediccion_pib_2022_4,2),
-     pos = 3, col="blue", font=2)
+# --- Zoom (últimos 4 años + predicción) ---
+x_min <- tail(df_pib_total$Trimestre, 16)[1]   # ~4 años
+x_max <- max(df_pib_forecast$Trimestre) + 0.25
+y_min <- min(df_pib_total$PIB, df_pib_forecast$Lower) * 0.98
+y_max <- max(df_pib_total$PIB, df_pib_forecast$Upper) * 1.02
 
-# --- Límites como líneas horizontales en rojo ---
-abline(h = limite_inferior_pib, col="red", lwd=2, lty=2)
-abline(h = limite_superior_pib, col="red", lwd=2, lty=2)
+# Etiquetas: solo Q4 de cada año
+años_zoom <- floor(x_min):ceiling(x_max)
+breaks_all <- años_zoom + 0.75  # Q4 = año + 0.75
+labels_all <- paste0(años_zoom, " Q4")
 
-# --- Etiquetas de límites desplazadas para no superponer ---
-text(tiempo_pred - 10, limite_inferior_pib,
-     labels = round(limite_inferior_pib,2),
-     pos = 1, col="red", font=2)
+# --- Gráfico zoom ---
+p_pib_zoom <- ggplot() +
+  geom_line(data = df_pib_total, aes(x = Trimestre, y = PIB),
+            color = colores_laboral_kutxa["Verde"], linewidth = 1) +
+  geom_ribbon(data = df_pib_band,
+              aes(x = Trimestre, ymin = ymin, ymax = ymax),
+              fill = colores_laboral_kutxa["Magenta"], alpha = 0.2) +
+  geom_errorbar(data = df_pib_forecast,
+                aes(x = Trimestre, ymin = Lower, ymax = Upper),
+                color = colores_laboral_kutxa["Magenta"], width = 0.05, linewidth = 1) +
+  geom_point(data = df_pib_forecast,
+             aes(x = Trimestre, y = Prediccion),
+             color = colores_laboral_kutxa["Magenta"], size = 3) +
+  coord_cartesian(xlim = c(x_min, x_max), ylim = c(y_min, y_max), expand = FALSE) +
+  scale_x_continuous(breaks = breaks_all, labels = labels_all) +
+  scale_y_continuous(breaks = pretty(c(y_min, y_max), n = 6)) +
+  theme_minimal() +
+  theme(
+    axis.title = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+    plot.background = element_rect(color = "black", linewidth = 0.5)
+  )
 
-text(tiempo_pred - 10, limite_superior_pib,
-     labels = round(limite_superior_pib,2),
-     pos = 3, col="red", font=2)
+# --- Combinar principal + zoom ---
+final_pib_plot <- ggdraw() +
+  draw_plot(p_pib_main) +
+  draw_plot(p_pib_zoom, x = 0.10, y = 0.45, width = 0.38, height = 0.38)
 
-# Leyenda
-# legend("topleft",
-#        legend=c("Serie histórica","Predicción","Límite Inf.","Límite Sup."),
-#        col=c("black","blue","red","red"),
-#        lty=c(1,0,2,2), pch=c(NA,19,NA,NA),
-#        bty="n", lwd=c(2,NA,2,2))
-
-
-
-
+# --- Mostrar ---
+final_pib_plot

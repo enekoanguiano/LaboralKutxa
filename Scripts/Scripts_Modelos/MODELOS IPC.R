@@ -10,6 +10,7 @@ library(gridExtra)
 library(plotly)
 library(tseries)
 library(gt)
+library(cowplot)
 
 ################################ MODELOS PARA IPC ##############################
 # Paleta de colores
@@ -49,7 +50,11 @@ ipc_test  <- window(IPC_ts_trimestral_limpia, start = c(2022,1), end = c(2022,3)
 
 #-------------- 2. TRANSFORMACIONES Y GUARDAMOS VALORES NECESARIOS PARA REVERTIR
 tsdisplay(ipc_train) # TIENE TENDENCIA, QUITAMOS DIFERENCIANDOLA
+autoplot(decompose(ipc_train))
+
+# quitamos tendencia
 tsdisplay(diff(ipc_train)) # todavia tiene tendencia, aplicamos otra diferencia
+tsdisplay(diff(diff(ipc_train),lag=4))
 tsdisplay(diff(diff(ipc_train)))
 
 # aplicamos test
@@ -177,71 +182,6 @@ autoplot(IPC_ts_trimestral_limpia, size = 0.6) +
     y = "PIB")  +
   theme(legend.position = "none")
 
-
-########################### CROSS VALIDATION ###################################
-#-------------------------------------------------------------------------------
-#                CREAMOS FUNCION QUE CALCULE RMSE DIRECTAMENTE CON TSCV
-# ------------------------------------------------------------------------------
-f_cross_validation_general <- function(serie_temporal, f_modelo, h = 2, nombre = "Modelo") {
-  errores <- forecast::tsCV(serie_temporal, f_modelo, h = h)
-  rmse <- sqrt(colMeans(errores^2, na.rm = TRUE)) 
-  data.frame(Modelo = nombre,
-             Horizonte = 1:h,
-             RMSE = rmse)
-}
-
-#-------------------------------------------------------------------------------
-#                          AUTO ARIMA (SIN ESTACIONALIDAD)
-# ------------------------------------------------------------------------------
-f_autoarima <- function(x, h) {
-  modelo <- forecast::auto.arima(x, seasonal = FALSE)
-  forecast(modelo, h = h)
-}
-
-
-
-#-------------------------------------------------------------------------------
-#                           ARIMA (MISMOS PARAMETROS)
-# ------------------------------------------------------------------------------
-f_arima_ipc <- function(x, h) {
-  modelo <- forecast::Arima(x, order = c(3,0,0),
-                            seasonal = list(order = c(0,1,0), period = 4))
-  forecast(modelo, h = h)
-}
-
-
-
-#-------------------------------------------------------------------------------
-#                          AUTO ARIMA (CON ESTACIONALIDAD)
-# ------------------------------------------------------------------------------
-f_autoarima_est <- function(x, h) {
-  modelo <- forecast::auto.arima(
-    x,
-    seasonal = TRUE,
-    stepwise = FALSE,
-    approximation = FALSE
-  )
-  forecast(modelo, h = h)
-}
-
-#-------------------------------------------------------------------------------
-#                               COMPARACION DE RMSE 
-# ------------------------------------------------------------------------------
-rmse_auto_ipc  <- f_cross_validation_general(ipc_ts_estacionaria, 
-                                 f_autoarima,
-                                 h = 2,
-                                 nombre = "auto.arima")
-rmse_arima_ipc <- f_cross_validation_general(ipc_ts_estacionaria,
-                                             f_arima_ipc,  
-                                             h = 2,
-                                             nombre = "ARIMA")
-rmse_sarima_ipc <- f_cross_validation_general(ipc_ts_estacionaria, 
-                                              f_autoarima_est,   
-                                              h = 2, 
-                                              nombre = "SARIMA")
-
-rmse_total_ipc <- rbind(rmse_auto_ipc, rmse_arima_ipc, rmse_sarima_ipc)
-
 ############################### MODELO ARIMAX ##################################
 # ------------------------------------------------------------------------------
 #                       cargamos variables exogenas:
@@ -289,6 +229,7 @@ var(decompose(st_m_train)$seasonal) / var(decompose(st_m_train)$x)
 
 # pasamos el test
 test_estacionaria(diff(log(st_m_train))) #pasa los tres tests
+
 # guardamos
 st_train_estacionaria <- diff(log(st_m_train))
 
@@ -548,7 +489,7 @@ autoplot(IPC_ts_trimestral_limpia, size = 0.6) +
 # ------------------------------------------------------------------------------
 accuracy_auto_arima_ipc <- accuracy(ipc_test, pred_original)
 accuracy_arima_sarima_ipc <- accuracy(ipc_test,pred_manual_ori_IPC)
-accuracy_sarima_ipc <- accuracy(ipc_test,pred_sarima_ori_IPC)
+accuracy_sarima_ipc <- accuracy(ipc_test,pred_sarima_ori_IPC)[,-c(6,7)]
 accuracy_arimax_auto_ipc <- accuracy(pred_arimax_auto_IPC, ipc_test) [,-c(6,7)]
 accuracy_arimax_arima_ipc <- accuracy(pred_arimax_arima_IPC, ipc_test)[,-c(6,7)]
 accuracy_vars_ipc <- accuracy(pred_vars_IPC,ipc_test) [,-c(6,7)]
@@ -566,51 +507,42 @@ rownames(tabla_comparativa_ipc) <- c("Modelo auto arima (3,0,0)",
                                      "Modelo arimax auto",
                                      "Modelo Arimax(3,0,0)(0,1,0)[4]",
                                      "Modelo Vars")
-# vamos a añadir también los coeficientes AICc y BIC de cada modelo
-modelo_auto_IPC #AICc=93.32   BIC=98.66
-modelo_IPC_manual #AICc=96.85   BIC=101.57
-modelo_IPC_sarima # AICc=89.73   BIC=96.04
-arimax_ipc #AICc=82.33   BIC=89.23
-arimax_ipc_arima #AICc=93.33   BIC=98.5
-str(modelo_var_ipc)
-summary(modelo_var_ipc)
+# vamos a añadir también los coeficientes AICde cada modelo
+AIC(modelo_auto_IPC)
+AIC(modelo_IPC_manual)
+AIC(modelo_IPC_sarima)
+AIC(arimax_ipc)
+AIC(arimax_ipc_arima)
 
-AICc <- c(93.32,96.85, 89.73,82.33,93.33,0)
-BIC <- c(98.66,101.57,96.04,89.23,98.5,0)
-tabla_comparativa_ipc <- cbind(tabla_comparativa_ipc,AICc,BIC) # ELEGIMOS MODELO ARIMA
+AIC <- c(92.10722,95.46934, 87.85562,76.79191,88.45869,0)
+tabla_comparativa_ipc <- cbind(tabla_comparativa_ipc,AIC) # ELEGIMOS MODELO SARIMA MANUALMENTE
 
-# ------------------------------------------------------------------------------
-#                    TABLA VISUAL DE MAPE, AICC, BIC
+#------------------------------------------------------------------------------
+#                  TABLA VISUAL DE MAPE, AIC, RMSE, MAE, ME 
 # ------------------------------------------------------------------------------
 
-# Seleccionar solo las columnas que te interesan
-tabla_comparativa_ipc <- as.data.frame(tabla_comparativa_ipc)
-tabla_comparativa_ipc$Modelo <- rownames(tabla_comparativa_ipc)
-tabla <- tabla_comparativa_ipc[, c("Modelo", "MAPE", "AICc", "BIC")]
+# Convertir a data.frame y agregar columna Modelo
+tabla <- as.data.frame(tabla_comparativa_ipc)
+tabla$Modelo <- rownames(tabla)
 
-tabla <- tabla_comparativa_ipc[, c("MAPE", "AICc", "BIC")]
-
-# Crear una columna con el nombre de los modelos si no está como columna
-tabla$Modelo <- rownames(tabla_comparativa_ipc)
-
-# Reordenar columnas para que el modelo aparezca primero
-tabla <- tabla[, c("Modelo", "MAPE", "AICc", "BIC")]
+# Reordenar columnas: Modelo primero, AIC al final
+tabla <- tabla[, c("Modelo", "MAPE", "ME", "MAE", "RMSE", "AIC")]
 
 # Crear la tabla con gt
 gt_tabla <- tabla %>%
   gt() %>%
   tab_header(
     title = md("**Comparativa de Modelos ARIMA / ARIMAX / VARS**"),
-    subtitle = "Indicadores: MAPE, AICc y BIC"
+    subtitle = "Indicadores: MAPE, ME, MAE, RMSE, AIC"
   ) %>%
   fmt_number(
-    columns = c(MAPE, AICc, BIC),
+    columns = c(MAPE, ME, MAE, RMSE, AIC),
     decimals = 3
   ) %>%
   data_color(
-    columns = c(MAPE, AICc, BIC),
+    columns = c(MAPE, ME, MAE, RMSE, AIC),
     colors = scales::col_numeric(
-      palette = c("#00BFC4", "#F8766D", "#7CAE00"), # tu paleta aquí 💅
+      palette = c("#00BFC4", "#F8766D", "#7CAE00"),
       domain = NULL
     )
   ) %>%
@@ -632,25 +564,119 @@ gt_tabla <- tabla %>%
   )
 
 # Mostrar la tabla
-gt_tabla 
+gt_tabla
 
-# COMO LOS MEJORES PARAMETROS SON LOS DE ARIMA y ARIMAX CON ARIMA, LOS GRAFICAMOS
-# PARA VER CUAL SE AJUSTA MEJOR
-autoplot(IPC_ts_trimestral_limpia, colour = "grey2",
-         size = 0.5) +
-  autolayer(ts(pred_manual_ori_IPC, start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series = "Modelo arima",
-            size = 0.8) +
-  autolayer(ts(pred_arimax_arima_IPC,start=c(2022,1),
-               frequency = 4,
-               end = c(2022,3)), series="Modelo arimax arima",
-            size = 0.8) +
-  theme_minimal()
+############################## CROSS VALIDATION ################################
+# al ver que las variables exogenas no tienen correlacion y los indicadores son bastante
+# peores, se va a realizar el cross validation para los modelos, autoarima, arima y sarima
+# pero sobre las unidades estacionarias porque solo nos interesa comparar estos modelos
 
-# el modelo arima capta mejor la tendencia, arima arima lo suaviza más, por lo que
-# elegimos el modelo arima
 
+# ------------------------------------------------------------------------------
+#                                CREAMOS FUNCIONES
+# ------------------------------------------------------------------------------
+
+f_auto_arima <- function(x,h){ 
+  prediccion <- forecast(auto.arima(x, seasonal=F),h) 
+  return(prediccion)
+}
+
+f_arima <- function(x,h){
+  prediccion <- forecast(Arima(x,order=c(3,0,0),
+                               seasonal= list(order = c(0,1,0),period=4)),h)
+  return(prediccion)
+}
+
+f_sarima <- function(x,h){ 
+  prediccion <- forecast(auto.arima(x, seasonal=T),h) 
+  return(prediccion)
+}
+
+
+# ------------------------------------------------------------------------------
+#                  TSCV Y METRICAS: RMSE, MAE, ME 
+# ------------------------------------------------------------------------------
+
+# auto arima:
+tscv_ipc_AUTO <- tsCV(ipc_ts_estacionaria,f_auto_arima,h=3)
+tscv_ipc_AUTO
+
+# MAE
+mae_ipc_auto <- colMeans(abs(tscv_ipc_AUTO), na.rm = TRUE)
+
+# RMSE
+rmse_ipc_auto <- sqrt(colMeans(tscv_ipc_AUTO^2, na.rm = TRUE))
+
+# ME
+me_ipc_auto <-colMeans(tscv_ipc_AUTO, na.rm = TRUE)
+
+
+# arima manual
+tscv_ipc_manual <- tsCV(ipc_ts_estacionaria,f_arima,h=3)
+tscv_ipc_manual
+
+# MAE
+mae_ipc_manual <- colMeans(abs(tscv_ipc_manual), na.rm = TRUE)
+
+# RMSE
+rmse_ipc_manual <- sqrt(colMeans(tscv_ipc_manual^2, na.rm = TRUE))
+
+# ME
+me_ipc_manual <-colMeans(tscv_ipc_manual, na.rm = TRUE)
+
+#  sarima
+tscv_ipc_sarima <- tsCV(ipc_ts_estacionaria,f_sarima,h=3)
+tscv_ipc_sarima
+
+# MAE
+mae_ipc_sarima <- colMeans(abs(tscv_ipc_sarima), na.rm = TRUE)
+
+# RMSE
+rmse_ipc_sarima <- sqrt(colMeans(tscv_ipc_sarima^2, na.rm = TRUE))
+
+# ME
+me_ipc_sarima <-colMeans(tscv_ipc_sarima, na.rm = TRUE)
+
+# ------------------------------------------------------------------------------
+#                   JUNTAMOS EN UNA TABLA Y ELEGIMOS MODELO
+# ------------------------------------------------------------------------------
+# Definir horizontes
+horizontes <- 1:3
+
+# Crear data.frame combinando todos los modelos y métricas
+tabla_comparativa_cross_validation <- data.frame(
+  Modelo    = rep(c("Auto ARIMA", "SARIMA manual", "SARIMA"), each = length(horizontes)),
+  Horizonte = rep(horizontes, times = 3),
+  RMSE      = c(rmse_ipc_auto, rmse_ipc_manual, rmse_ipc_sarima),
+  MAE       = c(mae_ipc_auto, mae_ipc_manual, mae_ipc_sarima),
+  ME        = c(me_ipc_auto, me_ipc_manual, me_ipc_sarima)
+)
+
+# Mostrar tabla
+tabla_comparativa_cross_validation
+
+# Crear tabla comparativa consolidada
+tabla_comparativa <- data.frame(
+  Horizonte = 1:3,
+  
+  # RMSE
+  RMSE_AutoARIMA = rmse_ipc_auto,
+  RMSE_SARIMA_manual     = rmse_ipc_manual,
+  RMSE_SARIMA    = rmse_ipc_sarima,
+  
+  # MAE
+  MAE_AutoARIMA = mae_ipc_auto,
+  RMSE_SARIMA_manual     = mae_ipc_manual,
+  MAE_SARIMA    = mae_ipc_sarima,
+  
+  # ME
+  ME_AutoARIMA = me_ipc_auto,
+  RMSE_SARIMA_manual     = me_ipc_manual,
+  ME_SARIMA    = me_ipc_sarima
+)
+
+# Mostrar tabla
+tabla_comparativa
 
 
 ############################ PREDICCIONES REALES ###############################
@@ -672,7 +698,7 @@ forecast_IPC <- forecast(modelo_IPC,
                                   h = 1, 
                                   level = 90)
 
-
+autoplot(forecast_IPC)
 # 4. REVERTIMOS
 
 prediccion_IPC <- diffinv(forecast_IPC$mean, 
@@ -696,53 +722,93 @@ limite_superior <- diffinv(forecast_IPC$upper[1],
 
 limite_superior <- limite_superior[-c(1,2)]
 
-# --- GRÁFICO ---
+# --- GRÁFICO CON BANDAS DE PREDICCIÓN ---
 
-# Eje de tiempo de la serie
-tiempo_hist <- time(IPC_ts_trimestral_limpia)
+# --- DataFrames ---
+df_total <- data.frame(
+  Trimestre = as.numeric(time(IPC_ts_trimestral_limpia)),
+  IPC = as.numeric(IPC_ts_trimestral_limpia)
+)
 
-# Próximo trimestre correctamente ubicado (Q+1)
-delta_t <- 1/4
-tiempo_pred <- tail(tiempo_hist, 1) + delta_t
+df_forecast <- data.frame(
+  Trimestre = seq(max(time(IPC_ts_trimestral_limpia)) + 0.25, 
+                  by = 0.25, length.out = 1),
+  Prediccion = prediccion_IPC,
+  Lower = limite_inferior,
+  Upper = limite_superior
+)
 
-# Gráfico base
-plot(IPC_ts_trimestral_limpia,
-     type="l", col="black", lwd=2,
-     xlab="Tiempo (Años)", ylab="IPC",
-     main="IPC: Predicción y Límites (Q4 2022)",
-     ylim=c(min(IPC_ts_trimestral_limpia, limite_inferior)*0.98, 165),
-     xlim=c(floor(min(tiempo_hist)), 2024),
-     xaxt="n")
+# --- Banda simulada ---
+df_band <- data.frame(
+  Trimestre = c(df_forecast$Trimestre - 0.1, df_forecast$Trimestre + 0.1),
+  ymin = rep(df_forecast$Lower, 2),
+  ymax = rep(df_forecast$Upper, 2)
+)
 
-# Eje X hasta 2024
-axis(1, at=seq(floor(min(tiempo_hist)), 2024, by=1), las=2)
+# --- Colores Laboral Kutxa ---
+colores_laboral_kutxa <- c(
+  "Verde" = "#76B82A",
+  "Magenta" = "#C10E5C"
+)
 
-# --- Predicción: punto azul + etiqueta ---
-points(tiempo_pred, prediccion_IPC, col="blue", pch=19, cex=1.8)
-text(tiempo_pred, prediccion_IPC,
-     labels = round(prediccion_IPC,2),
-     pos = 3, col="blue", font=2)
+# --- Gráfico principal ---
+p_main <- ggplot() +
+  geom_line(data = df_total, aes(x = Trimestre, y = IPC),
+            color = colores_laboral_kutxa["Verde"], linewidth = 1) +
+  geom_ribbon(data = df_band,
+              aes(x = Trimestre, ymin = ymin, ymax = ymax),
+              fill = colores_laboral_kutxa["Magenta"], alpha = 0.2) +
+  geom_errorbar(data = df_forecast,
+                aes(x = Trimestre, ymin = Lower, ymax = Upper),
+                color = colores_laboral_kutxa["Magenta"], width = 0.05, linewidth = 1) +
+  geom_point(data = df_forecast,
+             aes(x = Trimestre, y = Prediccion),
+             color = colores_laboral_kutxa["Magenta"], size = 3) +
+  labs(
+    title = "Predicción del IPC para el año 2022 Q4",
+    x = "Trimestre",
+    y = "Índice de Precios al Consumidor"
+  ) +
+  theme_minimal()
 
-# --- Límites como líneas horizontales en rojo ---
-abline(h = limite_inferior, col="red", lwd=2, lty=2)
-abline(h = limite_superior, col="red", lwd=2, lty=2)
+# --- Zoom (últimos 3–4 años + predicción) ---
+x_min <- tail(df_total$Trimestre, 16)[1]   # ~4 años
+x_max <- max(df_forecast$Trimestre) + 0.25
+y_min <- min(df_total$IPC, df_forecast$Lower) * 0.98
+y_max <- max(df_total$IPC, df_forecast$Upper) * 1.02
 
-# --- Etiquetas de límites desplazadas para no superponer ---
-text(tiempo_pred - 10, limite_inferior,
-     labels = round(limite_inferior,2),
-     pos = 1, col="red", font=2)
+# Etiquetas: solo Q4 de cada año
+años_zoom <- floor(x_min):ceiling(x_max)
+breaks_all <- años_zoom + 0.75  # Q4 = año + (4-1)/4 = año + 0.75
+labels_all <- paste0(años_zoom, " Q4")
 
-text(tiempo_pred - 10, limite_superior,
-     labels = round(limite_superior,2),
-     pos = 3, col="red", font=2)
+# --- Gráfico zoom ---
+p_zoom <- ggplot() +
+  geom_line(data = df_total, aes(x = Trimestre, y = IPC),
+            color = colores_laboral_kutxa["Verde"], linewidth = 1) +
+  geom_ribbon(data = df_band,
+              aes(x = Trimestre, ymin = ymin, ymax = ymax),
+              fill = colores_laboral_kutxa["Magenta"], alpha = 0.2) +
+  geom_errorbar(data = df_forecast,
+                aes(x = Trimestre, ymin = Lower, ymax = Upper),
+                color = colores_laboral_kutxa["Magenta"], width = 0.05, linewidth = 1) +
+  geom_point(data = df_forecast,
+             aes(x = Trimestre, y = Prediccion),
+             color = colores_laboral_kutxa["Magenta"], size = 3) +
+  coord_cartesian(xlim = c(x_min, x_max), ylim = c(y_min, y_max), expand = FALSE) +
+  scale_x_continuous(breaks = breaks_all, labels = labels_all) +
+  scale_y_continuous(breaks = pretty(c(y_min, y_max), n = 6)) +
+  theme_minimal() +
+  theme(
+    axis.title = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+    plot.background = element_rect(color = "black", linewidth = 0.5)
+  )
 
-# Leyenda
-# legend("topleft",
-#        legend=c("Serie histórica","Predicción","Límite Inf.","Límite Sup."),
-#        col=c("black","blue","red","red"),
-#        lty=c(1,0,2,2), pch=c(NA,19,NA,NA),
-#        bty="n", lwd=c(2,NA,2,2))
+# --- Combinar principal + zoom ---
+final_plot <- ggdraw() +
+  draw_plot(p_main) +
+  draw_plot(p_zoom, x = 0.57, y = 0.10, width = 0.38, height = 0.35)
 
-
-
-
+# --- Mostrar ---
+final_plot
