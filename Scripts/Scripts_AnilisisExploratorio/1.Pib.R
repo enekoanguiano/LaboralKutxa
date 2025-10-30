@@ -1,137 +1,331 @@
-#1
-library(readr)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
+library(plotly)
+library(tidyverse)
+library(lubridate)
+library(zoo)
 library(scales)
-#hacer por trimestre y por mes
-#----READ----
-GDPREAL<-read.csv("C:/Users/garat/Downloads/REAL GDP in millions.csv")
-NOMINALGDP<-read.csv("C:/Users/garat/Downloads/NOMINAL GDP in millions.csv")
-PERCAPITAGDP<-read.csv("C:/Users/garat/Downloads/GDP PER CAPITA in us dollar.csv")
-#CPI<-read.csv("C:/Users/garat/Downloads/Contribution to growth rate, over 1 year, CPI.csv")
-#CONSUMER_PRICES<-read.csv("C:/Users/garat/Downloads/Inflation, consumer prices for Canada.csv")
-#DEFLATOR<-read.csv("C:/Users/garat/Downloads/Gross Domestic Product Deflator for Canada año base 2015.csv")
-#TIPOINTERES<-read.csv("C:/Users/garat/Downloads/Tipo de interes.csv")
-#USC_TO_USD<-read.csv("C:/Users/garat/Downloads/Canadian Dollars to U.S. Dollar Spot Exchange Rate.csv")
-#RESERVASINTERNACIONALES_SINORO<-read.csv("C:/Users/garat/Downloads/reservas internacionales sin oro.csv")
 
-#----VIEW----
-View(GDPREAL)
-View(NOMINALGDP)
-View(PERCAPITAGDP)
-View(CPI)
-View(CONSUMER_PRICES)
-View(DEFLATOR)
-View(TIPOINTERES)
-View(USC_TO_USD)
-View(RESERVASINTERNACIONALES_SINORO)
+# ======================================================
+# Paleta Laboral Kutxa
+# ======================================================
+col_morado       <- "#5F1F5E"   
+col_magenta      <- "#9B2D20"   
+col_verde        <- "#84BD00"   
 
-#----GDP REAL----
-colnames(GDPREAL)[2] <- "CANTIDAD"
-GDPREAL$observation_date <- as.Date(GDPREAL$observation_date)
+# Transparencias
+col_verde_pos    <- rgb(132, 189, 0, 0.6, maxColorValue = 255)
+col_rojo_neg     <- rgb(155, 45, 32, 0.6, maxColorValue = 255)
+col_relleno_pos  <- rgb(132, 189, 0, 0.2, maxColorValue = 255)
 
-# Crear gráfico de línea 1
-ggplot(GDPREAL, aes(x = observation_date, y = CANTIDAD)) +
-  geom_line(color = "steelblue", size = 1.2) +
-  labs(title = "Evolución del PIB Real (en millones)",
-       x = "Fecha",
-       y = "PIB Real (millones)") +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(size = 14, face = "bold"),
-    axis.title = element_text(size = 12)
+col_fondo <- "#FFFFFF"
+
+# ======================================================
+# Lectura de datos
+# ======================================================
+
+GDPREAL <- read.csv("Datos/DatosTransformados/1.Pib/REAL_GDP.csv")
+NOMINALGDP <- read.csv("Datos/DatosTransformados/1.Pib/NOMINAL_GDP.csv")
+PERCAPITAGDP <- read.csv("Datos/DatosTransformados/1.Pib/GDP_PER_CAPITA.csv")
+
+# ======================================================
+# Función para agregar trimestre y variación
+# ======================================================
+add_quarter <- function(df, value_col) {
+  df %>%
+    rename(Periodo = observation_date, Value = value_col) %>%
+    mutate(
+      Periodo = as.Date(Periodo),
+      Year    = year(Periodo),
+      Quarter = quarter(Periodo),
+      Periodo_Trimestre = paste0(Year, "-Q", Quarter),
+      Variacion_Trimestral = 100 * (Value / lag(Value) - 1),
+      YoY     = 100 * (Value / lag(Value, 4) - 1),
+      MA4     = rollmean(Value, 4, fill = NA, align = "right"),
+      color   = ifelse(Variacion_Trimestral >= 0, col_verde_pos, col_rojo_neg)
+    )
+}
+
+# ======================================================
+# PIB REAL
+# ======================================================
+df_real <- add_quarter(GDPREAL, 2)
+
+# Etiquetas: una por año, luego filtramos cada 2 años
+ticks_real <- df_real %>% filter(Quarter == 1)
+ticks_real <- ticks_real[seq(1, nrow(ticks_real), by = 2), ]  # cada 2 años
+
+# ------------------------------------------------------
+# Gráfico 1: Evolución Trimestral del PIB Real
+# ------------------------------------------------------
+fig_real_line <- plot_ly(
+  df_real, x = ~Periodo, y = ~Value, type = 'scatter', mode = 'lines+markers',
+  text = ~paste("Año-Trimestre:", Periodo_Trimestre,
+                "<br>PIB Real:", round(Value,0),
+                "<br>Variación Trimestral:", round(Variacion_Trimestral,2), "%"),
+  hoverinfo = 'text',
+  line = list(color = col_morado, width = 2),
+  marker = list(color = col_magenta, size = 6)
+) %>%
+  layout(
+    title = "Evolución Trimestral del PIB Real",
+    xaxis = list(title = "Trimestre",
+                 tickvals = ticks_real$Periodo,
+                 ticktext = ticks_real$Year,
+                 tickangle = -45),
+    yaxis = list(title = "PIB Real (niveles)"),
+    plot_bgcolor = col_fondo, paper_bgcolor = col_fondo
   )
 
-#grafico2
-
-ggplot(GDPREAL, aes(x = observation_date, y = CANTIDAD)) +
-  geom_area(fill = "#dce6f2", alpha = 0.8) +
-  geom_line(color = "#2c3e50", size = 1.3) +
-  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
-  scale_y_continuous(
-    labels = scales::comma_format(accuracy = 1)  # Muestra los números completos
-  ) +
-  labs(
-    title = "Evolución del PIB Real (en millones)",
-    subtitle = "Serie trimestral — Datos en valores absolutos",
-    x = "Año",
-    y = "PIB Real (millones)",
-    caption = "Fuente: Datos del archivo 'REAL GDP in millions.csv'"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(size = 16, face = "bold", color = "#2c3e50"),
-    plot.subtitle = element_text(size = 12, color = "#4b6584"),
-    axis.title = element_text(size = 12, face = "bold"),
-    axis.text = element_text(size = 11, color = "#2f3640"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.y = element_line(color = "gray85", linetype = "dotted"),
-    panel.grid.major.x = element_line(color = "gray90", linetype = "dotted"),
-    plot.caption = element_text(size = 9, color = "gray50", hjust = 0)
+# ------------------------------------------------------
+# Gráfico 2: Bubble chart PIB Real (más claro → cada 5 años)
+# ------------------------------------------------------
+ticks_real5 <- ticks_real[seq(1, nrow(ticks_real), by = 2), ]  
+df_real_anim <- df_real %>%
+  mutate(Frame = as.character(Quarter)) %>%  
+  bind_rows(
+    df_real %>% mutate(Frame = "Total")      
   )
 
-#----GDP NOMINAL----
-colnames(NOMINALGDP)[2] <- "CANTIDAD"
-NOMINALGDP$observation_date <- as.Date(NOMINALGDP$observation_date)
-head(NOMINALGDP)
-
-ggplot(NOMINALGDP, aes(x = observation_date, y = CANTIDAD)) +
-  geom_area(fill = "#dce6f2", alpha = 0.8) +
-  geom_line(color = "#2c3e50", size = 1.3) +
-  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
-  scale_y_continuous(labels = comma_format(accuracy = 1)) +
-  labs(
-    title = "Evolución del PIB Nominal (en millones)",
-    subtitle = "Serie trimestral — Datos en valores absolutos",
-    x = "Año",
-    y = "PIB Nominal (millones)",
-    caption = "Fuente: 'NOMINAL GDP in millions.csv'"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(size = 16, face = "bold", color = "#2c3e50"),
-    plot.subtitle = element_text(size = 12, color = "#4b6584"),
-    axis.title = element_text(size = 12, face = "bold"),
-    axis.text = element_text(size = 11, color = "#2f3640"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.y = element_line(color = "gray85", linetype = "dotted"),
-    panel.grid.major.x = element_line(color = "gray90", linetype = "dotted"),
-    plot.caption = element_text(size = 9, color = "gray50", hjust = 0)
+# gráfico
+fig_real_bubble <- plot_ly(
+  data = df_real_anim,
+  x = ~Year,
+  y = ~Variacion_Trimestral,
+  size = ~Value,
+  color = ~Variacion_Trimestral,
+  frame = ~Frame,  
+  text = ~paste(
+    "Año:", Year,
+    "<br>PIB:", round(Value, 0),
+    "<br>Variación QoQ:", round(Variacion_Trimestral, 2), "%"
+  ),
+  type = 'scatter',
+  mode = 'markers',
+  marker = list(sizemode = 'area', opacity = 0.8),
+  colors = c(col_rojo_neg, col_verde_pos)
+) %>%
+  layout(
+    title = "PIB Trimestral: Crecimiento vs Año (burbujas = tamaño del PIB)",
+    xaxis = list(title = "Año"),
+    yaxis = list(title = "Crecimiento QoQ (%)"),
+    plot_bgcolor = col_fondo,
+    paper_bgcolor = col_fondo
   )
 
-ggplot(NOMINALGDP, aes(x = observation_date, y = CANTIDAD)) +
-  geom_line(color = "#1e3799", size = 1.2) +
-  geom_point(color = "#4a69bd", size = 2) +
-  geom_smooth(method = "loess", se = FALSE, color = "#60a3bc", linetype = "dashed") +
-  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
-  scale_y_continuous(labels = comma_format(accuracy = 1)) +
-  labs(
-    title = "Tendencia del PIB Nominal (LOESS)",
-    subtitle = "Con puntos y línea suavizada",
-    x = "Año",
-    y = "PIB Nominal (millones)"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(size = 15, face = "bold", color = "#1e3799"),
-    plot.subtitle = element_text(color = "gray40")
+# ------------------------------------------------------
+# Gráfico 3: Media móvil PIB Real (cada 2 años)
+# ------------------------------------------------------
+fig_real_ma <- plot_ly() %>%
+  add_trace(data=df_real, x=~Periodo, y=~Value, type='scatter', mode='lines',
+            line=list(color=col_morado, width=2), name="PIB Real") %>%
+  add_trace(data=df_real, x=~Periodo, y=~MA4, type='scatter', mode='lines',
+            line=list(color=col_magenta, width=3), name="Media móvil (4 trimestres)") %>%
+  layout(
+    title="Tendencia suavizada del PIB Real",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_real$Periodo,
+               ticktext=ticks_real$Year,
+               tickangle=-45),
+    yaxis=list(title="PIB Real"),
+    hovermode="x unified",
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
   )
 
-ggplot(NOMINALGDP, aes(x = observation_date, y = CANTIDAD, fill = CANTIDAD)) +
-  geom_col() +
-  scale_fill_gradient(low = "#b0c4de", high = "#1f3c88") +
-  scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
-  scale_y_continuous(labels = comma_format(accuracy = 1)) +
-  labs(
-    title = "PIB Nominal por Trimestre",
-    subtitle = "Gráfico de barras con gradiente azul sobrio",
-    x = "Año",
-    y = "PIB Nominal (millones)"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(size = 15, face = "bold", color = "#1f3c88"),
-    plot.subtitle = element_text(color = "gray40"),
-    legend.position = "none"
+# ------------------------------------------------------
+# Gráfico 4: Variación trimestral PIB Real (cada 5 años)
+# ------------------------------------------------------
+fig_real_var <- plot_ly(
+  df_real, x=~Periodo, y=~Variacion_Trimestral, type='scatter', mode='lines',
+  fill='tozeroy', fillcolor=col_relleno_pos,
+  line=list(color=col_morado, width=2),
+  text=~paste("Año-Trimestre:", Periodo_Trimestre,
+              "<br>Variación Trimestral:", round(Variacion_Trimestral,2), "%"),
+  hoverinfo='text'
+) %>%
+  add_markers(x=~Periodo, y=~Variacion_Trimestral,
+              marker=list(size=6, color=df_real$color), hoverinfo='text') %>%
+  layout(
+    title="Variación trimestral del PIB Real (%)",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_real5$Periodo,
+               ticktext=ticks_real5$Year,
+               tickangle=-45),
+    yaxis=list(title="Variación Trimestral (%)"),
+    shapes=list(list(type="line", x0=min(df_real$Periodo), x1=max(df_real$Periodo),
+                     y0=0, y1=0, line=list(color=col_morado, width=1))),
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
   )
+
+#gráficos PIB Real
+fig_real_line
+fig_real_bubble
+fig_real_ma
+fig_real_var
+
+# ======================================================
+# PIB NOMINAL
+# ======================================================
+df_nom <- add_quarter(NOMINALGDP, 2)
+ticks_nom <- df_nom %>% filter(Quarter == 1)
+ticks_nom <- ticks_nom[seq(1, nrow(ticks_nom), by = 2), ]
+
+fig_nom_total <- plot_ly(
+  df_nom, x=~Periodo, y=~Value, type='scatter', mode='lines+markers',
+  line=list(color=col_morado, width=3),
+  marker=list(color=col_magenta, size=6),
+  text=~paste("Año-Trimestre:", Periodo_Trimestre,
+              "<br>PIB Nominal:", round(Value,0)),
+  hoverinfo='text'
+) %>%
+  layout(
+    title="Evolución del PIB Nominal",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_nom$Periodo,
+               ticktext=ticks_nom$Year,
+               tickangle=-45),
+    yaxis=list(title="PIB Nominal"),
+    hovermode="x unified",
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+fig_nom_var <- plot_ly(
+  df_nom, x=~Periodo, y=~Variacion_Trimestral, type='scatter', mode='lines',
+  fill='tozeroy', fillcolor=col_relleno_pos,
+  line=list(color=col_morado, width=2),
+  text=~paste("Año-Trimestre:", Periodo_Trimestre,
+              "<br>Variación Trimestral:", round(Variacion_Trimestral,2), "%"),
+  hoverinfo='text'
+) %>%
+  add_markers(x=~Periodo, y=~Variacion_Trimestral,
+              marker=list(size=6, color=df_nom$color), hoverinfo='text') %>%
+  layout(
+    title="Variación trimestral del PIB Nominal (%)",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_nom$Periodo,
+               ticktext=ticks_nom$Year,
+               tickangle=-45),
+    yaxis=list(title="Variación Trimestral (%)"),
+    shapes=list(list(type="line", x0=min(df_nom$Periodo), x1=max(df_nom$Periodo),
+                     y0=0, y1=0, line=list(color=col_morado, width=1))),
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+fig_nom_ma <- plot_ly() %>%
+  add_trace(data=df_nom, x=~Periodo, y=~Value, type='scatter', mode='lines',
+            line=list(color=col_morado, width=2), name="PIB Nominal") %>%
+  add_trace(data=df_nom, x=~Periodo, y=~MA4, type='scatter', mode='lines',
+            line=list(color=col_magenta, width=3), name="Media móvil (4 trimestres)") %>%
+  layout(
+    title="Tendencia suavizada PIB Nominal",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_nom$Periodo,
+               ticktext=ticks_nom$Year,
+               tickangle=-45),
+    yaxis=list(title="PIB Nominal"),
+    hovermode="x unified",
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+fig_nom_total
+fig_nom_var
+fig_nom_ma
+
+# ======================================================
+# PIB PER CÁPITA
+# ======================================================
+df_pc <- add_quarter(PERCAPITAGDP, 2)
+ticks_pc <- df_pc %>% filter(Quarter == 1)
+ticks_pc <- ticks_pc[seq(1, nrow(ticks_pc), by = 5), ]  
+
+fig_pc_line <- plot_ly(
+  df_pc, x=~Periodo, y=~Value, type='scatter', mode='lines+markers',
+  line=list(color=col_morado, width=3),
+  marker=list(color=col_magenta, size=6),
+  text=~paste("Año-Trimestre:", Periodo_Trimestre,
+              "<br>PIB per cápita:", round(Value,0),
+              "<br>Variación Trimestral:", round(Variacion_Trimestral,2), "%"),
+  hoverinfo='text'
+) %>%
+  layout(
+    title="Evolución PIB per cápita",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_pc$Periodo,
+               ticktext=ticks_pc$Year,
+               tickangle=-45),
+    yaxis=list(title="PIB per cápita (USD)"),
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+# ---- 3. Bubble chart animado
+
+fig_bubble <- plot_ly(
+  data = df_pc,
+  x = ~Year,
+  y = ~Variacion_Trimestral,      
+  size = ~Value,                  
+  color = ~Variacion_Trimestral, 
+  frame = ~Quarter,               
+  text = ~paste(
+    "Año:", Year,
+    "<br>PIB per cápita:", round(Value, 0),
+    "<br>Crecimiento QoQ:", round(Variacion_Trimestral, 2), "%"
+  ),
+  type = 'scatter',
+  mode = 'markers',
+  marker = list(
+    sizemode = 'area',
+    opacity = 0.8
+  ),
+  colors = c(col_rojo_neg, col_verde_pos)  
+) %>%
+  layout(
+    title = "PIB per cápita: Crecimiento vs Año (burbujas = tamaño del PIB)",
+    xaxis = list(title = "Año"),
+    yaxis = list(title = "Crecimiento QoQ (%)"),
+    plot_bgcolor = col_fondo,
+    paper_bgcolor = col_fondo
+  )
+
+
+
+fig_pc_ma <- plot_ly() %>%
+  add_trace(data=df_pc, x=~Periodo, y=~Value, type='scatter', mode='lines',
+            line=list(color=col_morado, width=2), name="PIB per cápita") %>%
+  add_trace(data=df_pc, x=~Periodo, y=~MA4, type='scatter', mode='lines',
+            line=list(color=col_magenta, width=3), name="Media móvil (4 trimestres)") %>%
+  layout(
+    title="Tendencia suavizada PIB per cápita",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_pc$Periodo,
+               ticktext=ticks_pc$Year,
+               tickangle=-45),
+    yaxis=list(title="PIB per cápita (USD)"),
+    hovermode="x unified",
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+fig_pc_var <- plot_ly(
+  df_pc, x=~Periodo, y=~Variacion_Trimestral, type='scatter', mode='lines',
+  fill='tozeroy', fillcolor=col_relleno_pos,
+  line=list(color=col_morado, width=2),
+  text=~paste("Año-Trimestre:", Periodo_Trimestre,
+              "<br>Variación Trimestral:", round(Variacion_Trimestral,2), "%"),
+  hoverinfo='text'
+) %>%
+  add_markers(x=~Periodo, y=~Variacion_Trimestral,
+              marker=list(size=6, color=df_pc$color), hoverinfo='text') %>%
+  layout(
+    title="Variación trimestral PIB per cápita (%)",
+    xaxis=list(title="Trimestre",
+               tickvals=ticks_pc$Periodo,
+               ticktext=ticks_pc$Year,
+               tickangle=-45),
+    yaxis=list(title="Variación Trimestral (%)"),
+    shapes=list(list(type="line", x0=min(df_pc$Periodo), x1=max(df_pc$Periodo),
+                     y0=0, y1=0, line=list(color=col_morado, width=1))),
+    plot_bgcolor=col_fondo, paper_bgcolor=col_fondo
+  )
+
+fig_pc_line
+fig_bubble
+fig_pc_ma
+fig_pc_var

@@ -3,11 +3,11 @@ library(plotly)
 library(lubridate)
 library(dplyr)
 
-getwd()
-Deficit_fiscal <- read.csv("Datos/DatosTransformados/4.POLITICAFISCAL(GASTOYDEUDA)/Déficitfiscal.csv")
-DeudaPublica_delPIB_ <- read.csv("Datos/DatosTransformados/4.POLITICAFISCAL(GASTOYDEUDA)/DeudaPublica(%delPIB).csv")
-GastoPublico <- read.csv("Datos/DatosTransformados/4.POLITICAFISCAL(GASTOYDEUDA)/GastoPublico.csv")
-Columna_pib_ipc_completa <- readRDS("Datos/DatosTransformados/4.POLITICAFISCAL(GASTOYDEUDA)/columna_pib_ipc_completa.rds")
+
+Deficit_fiscal <- read.csv("Datos/DatosTransformados/4.POLITICA_FISCAL(GASTOYDEUDA)/Deficitfiscal.csv")
+DeudaPublica_delPIB_ <- read.csv("Datos/DatosTransformados/4.POLITICA_FISCAL(GASTOYDEUDA)/DeudaPublica(%delPIB).csv")
+GastoPublico <- read.csv("Datos/DatosTransformados/4.POLITICA_FISCAL(GASTOYDEUDA)/GastoPublico.csv")
+Columna_pib_ipc_completa <- readRDS("Datos/DatosTransformados/4.POLITICA_FISCAL(GASTOYDEUDA)/columna_pib_ipc_completa.rds")
 
 GastoPublico$observation_date <- as.Date(GastoPublico$observation_date)
 GastoPublico$Year <- year(GastoPublico$observation_date)

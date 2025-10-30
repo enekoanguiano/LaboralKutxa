@@ -10,8 +10,8 @@ colores_laboral_kutxa <- c(
   "Morado" = "#5F1F5E"
 )
 
-salario_medio <- read.csv("C:/Users/nenek/Downloads/Salario medio (por hora).txt")
-ipc <- read.csv("C:/Users/nenek/Downloads/FPCPITOTLZGCAN.csv")
+salario_medio <- read.csv("Datos/DatosTransformados/6.MERCADO_DE_TRABAJO/Salariomedio(porhora).txt")
+ipc <- read.csv("Datos/DatosTransformados/2.IPC/IPC(%).csv")
 
 salario_medio <- salario_medio[1:26, ] %>%
   group_by(Type.of.work) %>%

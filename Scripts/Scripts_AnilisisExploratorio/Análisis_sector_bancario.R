@@ -28,9 +28,8 @@ colores_laboral_kutxa <- c(
   "Morado" = "#5F1F5F"
 )
 
-credito <- read.csv("C:/Users/nenek/Downloads/QCAPAM770A.csv")
-
-mercado_monetario <- read.csv("C:/Users/nenek/Downloads/DMMISTRIAOFCCA.csv")
+credito <- read.csv("Datos/DatosTransformados/Bloque2.AnálisisSectorial/Credito.csv")
+mercado_monetario <- read.csv("Datos/DatosTransformados/Bloque2.AnálisisSectorial/Amount.csv")
 
 grafico_credito <- crear_grafico(
   datos = credito,

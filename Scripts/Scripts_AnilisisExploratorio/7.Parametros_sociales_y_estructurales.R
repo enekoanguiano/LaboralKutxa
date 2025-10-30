@@ -5,8 +5,11 @@ library(lubridate)
 library(plotly)
 
 #Cargar datos
-Indice_de_Gini<-read.csv("C:\\Users\\inigo\\Downloads\\Índice Gini (hasta 2020).csv")
-Publicaciones_en_Indeed_de_puestos_de_trabajo<-read.csv("C:\\Users\\inigo\\Downloads\\Publicaciones en Indeed de puestos de trabajo en I + D (en los datos hasta 2025 se desploma).csv")
+
+Indice_de_Gini<-read.csv("Datos/DatosTransformados/7.PARAMETROS_SOCIALES_Y_ESTRUCTURALES/Indice_Gini(hasta 2020).csv")
+Publicaciones_en_Indeed_de_puestos_de_trabajo<-read.csv("Datos/DatosTransformados/7.PARAMETROS_SOCIALES_Y_ESTRUCTURALES/Publicaciones_en_Indeed_de_puestos_de_trabajo_en_I+D.csv")
+
+
 
 head(Publicaciones_en_Indeed_de_puestos_de_trabajo)
 
@@ -22,21 +25,6 @@ Publicaciones_mensual <- Publicaciones_en_Indeed_de_puestos_de_trabajo %>%
   summarise(IHLIDXCATPSCREDE_mensual = sum(IHLIDXCATPSCREDE, na.rm = TRUE)) %>%
   ungroup() %>%
   mutate(fecha = as.Date(paste(year, month, "01", sep = "-")))
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 # PALETA LABORAL KUTXA
 colores_laboral_kutxa <- c(

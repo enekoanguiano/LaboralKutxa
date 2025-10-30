@@ -10,10 +10,11 @@ library(shiny)
 library(VIM)
 
 #Cargar datos
-Deflactor_PIB<-read.csv("C:\\\\inigo\\Downloads\\Deflactor del PIB.csv")
-Precios_importacion<- read.csv("C:\\Users\\inigo\\Downloads\\Precios de Importación (Indice 2000).csv")
-Precio_residencias<- read.csv("C:\\Users\\inigo\\Downloads\\Precios de residencias (ajustado a la inflación).csv")
-Subyacente<-read.csv("C:\\Users\\inigo\\Downloads\\Subyacente.csv")
+getwd()
+Deflactor_PIB<-read.csv("Datos/DatosTransformados/2.IPC/Deflactor_del_PIB.csv")
+Precios_importacion<- read.csv("Datos/DatosTransformados/2.IPC/Precios_de_Importación(Indice2000).csv")
+Precio_residencias<- read.csv("Datos/DatosTransformados/2.IPC/Precios_de_residencias(ajustadoalainflacion).csv")
+Subyacente<-read.csv("Datos/DatosTransformados/2.IPC/Subyacente.csv")
 
 summary(Deflactor_PIB)
 summary(Precios_importacion)

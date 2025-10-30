@@ -1,4 +1,4 @@
-#3. POLITICA MONETARIA
+# 3. POLÍTICA MONETARIA
 
 library(dplyr)
 library(readr)
@@ -12,32 +12,69 @@ colores_laboral_kutxa <- c(
   "Morado" = "#5F1F5E"
 )
 
-procesar_datos <- function(ruta_archivo) {
-  datos <- read_csv(ruta_archivo)
-  posibles_fechas <- c("fecha", "date", "observation_date", "time", "period")
-  col_fecha <- names(datos)[tolower(names(datos)) %in% posibles_fechas]
-  datos <- datos %>%
-    mutate(Fecha = as.Date(!!sym(col_fecha[1]))) %>%
-    arrange(Fecha)
-  
-  datos_trimestral <- datos %>%
-    mutate(Trimestre = floor_date(Fecha, "quarter")) %>%
-    group_by(Trimestre) %>%
-    summarise(across(where(is.numeric), mean, na.rm = TRUE))
-  
-  datos_mensual <- datos %>%
-    filter(Fecha >= as.Date("2021-09-01")) %>%
-    mutate(Mes = floor_date(Fecha, "month")) %>%
-    group_by(Mes) %>%
-    summarise(across(where(is.numeric), mean, na.rm = TRUE))
-  
-  return(list(mensual = datos_mensual, trimestral = datos_trimestral))
-}
+reservas <- procesar_datos("Datos/DatosTransformados/3.IPC/Reservas_Internacionales(Excluyendooro).csv")
+interes_largo <- procesar_datos("Datos/DatosTransformados/3.IPC/Interes_Largo_plazo.csv")
+interes_corto <- procesar_datos("Datos/DatosTransformados/3.IPC/Interes_corto_plazo(1año).csv")
+usd <- read_csv("Datos/DatosTransformados/3.IPC/Cambio_de_DolarCanadiense_a_DolarAmericano.csv")
 
-reservas <- procesar_datos("C:/Users/nenek/Downloads/Reservas Internacionales (Excluyendo oro).csv")
-interes_largo <- procesar_datos("C:/Users/nenek/Downloads/Interes Largo plazo.csv")
-interes_corto <- procesar_datos("C:/Users/nenek/Downloads/Interes corto plazo (1 año) (1).csv")
-usd <- read_csv("C:/Users/nenek/Downloads/Cambio de Dolar Canadiense a Dolar Americano (1).csv")
+
+posibles_fechas <- c("fecha", "date", "observation_date", "time", "period")
+col_fecha_reservas <- names(reservas_raw)[tolower(names(reservas_raw)) %in% posibles_fechas]
+
+reservas <- reservas_raw %>%
+  mutate(Fecha = as.Date(!!sym(col_fecha_reservas[1]))) %>%
+  arrange(Fecha)
+
+reservas_trimestral <- reservas %>%
+  mutate(Trimestre = floor_date(Fecha, "quarter")) %>%
+  group_by(Trimestre) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+reservas_mensual <- reservas %>%
+  filter(Fecha >= as.Date("2021-09-01")) %>%
+  mutate(Mes = floor_date(Fecha, "month")) %>%
+  group_by(Mes) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+
+
+col_fecha_largo <- names(interes_largo_raw)[tolower(names(interes_largo_raw)) %in% posibles_fechas]
+
+interes_largo <- interes_largo_raw %>%
+  mutate(Fecha = as.Date(!!sym(col_fecha_largo[1]))) %>%
+  arrange(Fecha)
+
+interes_largo_trimestral <- interes_largo %>%
+  mutate(Trimestre = floor_date(Fecha, "quarter")) %>%
+  group_by(Trimestre) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+interes_largo_mensual <- interes_largo %>%
+  filter(Fecha >= as.Date("2021-09-01")) %>%
+  mutate(Mes = floor_date(Fecha, "month")) %>%
+  group_by(Mes) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+
+
+col_fecha_corto <- names(interes_corto_raw)[tolower(names(interes_corto_raw)) %in% posibles_fechas]
+
+interes_corto <- interes_corto_raw %>%
+  mutate(Fecha = as.Date(!!sym(col_fecha_corto[1]))) %>%
+  arrange(Fecha)
+
+interes_corto_trimestral <- interes_corto %>%
+  mutate(Trimestre = floor_date(Fecha, "quarter")) %>%
+  group_by(Trimestre) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+interes_corto_mensual <- interes_corto %>%
+  filter(Fecha >= as.Date("2021-09-01")) %>%
+  mutate(Mes = floor_date(Fecha, "month")) %>%
+  group_by(Mes) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+
+
 
 usd_mensual <- usd %>%
   mutate(Fecha = as.Date(observation_date, format = "%Y-%m-%d"),
@@ -76,38 +113,39 @@ graficar_ggplot <- function(df, fecha_col, titulo, tipo = "linea", unidad = "") 
   return(ggplotly(p))
 }
 
+
 plotly_reservas_mensual <- graficar_ggplot(
-  reservas$mensual, "Mes",
+  reservas_mensual, "Mes",
   "Reservas Internacionales - Mensual (desde Sep 2021)",
   "burbujas", "Millones de dólares (USD)"
 )
 
 plotly_reservas_trimestral <- graficar_ggplot(
-  reservas$trimestral, "Trimestre",
+  reservas_trimestral, "Trimestre",
   "Reservas Internacionales - Trimestral (todos los años)",
   "barras", "Millones de dólares (USD)"
 )
 
 plotly_interes_largo_mensual <- graficar_ggplot(
-  interes_largo$mensual, "Mes",
+  interes_largo_mensual, "Mes",
   "Interés a Largo Plazo - Mensual",
   "burbujas", "%"
 )
 
 plotly_interes_largo_trimestral <- graficar_ggplot(
-  interes_largo$trimestral, "Trimestre",
+  interes_largo_trimestral, "Trimestre",
   "Interés a Largo Plazo - Trimestral",
   "puntos", "%"
 )
 
 plotly_interes_corto_mensual <- graficar_ggplot(
-  interes_corto$mensual, "Mes",
+  interes_corto_mensual, "Mes",
   "Interés a Corto Plazo (1 año) - Mensual",
   "burbujas", "%"
 )
 
 plotly_interes_corto_trimestral <- graficar_ggplot(
-  interes_corto$trimestral, "Trimestre",
+  interes_corto_trimestral, "Trimestre",
   "Interés a Corto Plazo (1 año) - Trimestral",
   "puntos", "%"
 )
@@ -118,7 +156,7 @@ plotly_cambio_usd <- plot_ly(usd_mensual, x = ~Mes, y = ~Media_USD,
   layout(title = list(text = "Cambio promedio mensual CAD → USD", y = 0.95),
          xaxis = list(title = "Mes"),
          yaxis = list(title = "$ USD"),
-         margin = list(t = 80))  
+         margin = list(t = 80))
 
 plotly_reservas_mensual
 plotly_reservas_trimestral
@@ -127,6 +165,3 @@ plotly_interes_largo_trimestral
 plotly_interes_corto_mensual
 plotly_interes_corto_trimestral
 plotly_cambio_usd
-
-######################################################################
-######################################################################

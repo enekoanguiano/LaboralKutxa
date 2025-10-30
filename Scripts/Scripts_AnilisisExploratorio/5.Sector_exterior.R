@@ -11,9 +11,10 @@ colores_laboral_kutxa <- c(
   "Morado" = "#5F1F5E"
 )
 
-exportaciones <- read_csv("C:/Users/nenek/Downloads/Exportaciones(Hay que hacer en % del PIB) (1).csv")
-importaciones <- read_csv("C:/Users/nenek/Downloads/Importaciones (Hay que hacer en % del PIB).csv")
-pib <- read_csv("C:/Users/nenek/Downloads/pib_ipc_paises_punto2.csv")
+exportaciones <- read.csv("Datos/DatosTransformados/5.SECTOR_EXTERIOR/Exportaciones(Hacer_en_%delPIB).csv")
+importaciones <- read.csv("Datos/DatosTransformados/5.SECTOR_EXTERIOR/Importaciones(Hacer_en_%del_PIB).csv")
+pib <- read.csv("Datos/DatosOriginales/pib_ipc_paises_punto2.csv")
+
 
 pib <- pib %>%
   mutate(Fecha = as.Date(paste(Year, Month, "01", sep = "-"))) %>%
