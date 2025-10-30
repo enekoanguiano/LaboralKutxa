@@ -922,9 +922,6 @@ prediccion_pib_2022_4 <- exp(pred_rev2) ; prediccion_pib_2022_4
 
 ######################### GRAFICAMOS #######################
 
-library(forecast)
-library(ggplot2)
-
 # limite inferior
 limite_inferior_pib <- diffinv(forecast_PIB$lower[1], 
                                differences = 1, 
@@ -996,10 +993,19 @@ p_pib_main <- ggplot() +
   geom_point(data = df_pib_forecast,
              aes(x = Trimestre, y = Prediccion),
              color = colores_laboral_kutxa["Magenta"], size = 3) +
+  geom_text(
+    data = df_pib_forecast,
+    aes(x = Trimestre, y = Prediccion,
+        label = round(Prediccion, 2)),
+    vjust = -1,
+    color = colores_laboral_kutxa["Magenta"],
+    size = 3.5,
+    fontface = "bold"
+  ) +
   labs(
-    title = "Predicción del PIB 2022 Q4",
+    title = "Predicción del PIB para el año 2022 Q4",
     x = "Trimestre",
-    y = "PIB"
+    y = "PIB (en miles de millones)"
   ) +
   theme_minimal()
 
@@ -1027,6 +1033,15 @@ p_pib_zoom <- ggplot() +
   geom_point(data = df_pib_forecast,
              aes(x = Trimestre, y = Prediccion),
              color = colores_laboral_kutxa["Magenta"], size = 3) +
+  geom_text(
+    data = df_pib_forecast,
+    aes(x = Trimestre, y = Prediccion,
+        label = round(Prediccion, 2)),
+    vjust = -1,
+    color = colores_laboral_kutxa["Magenta"],
+    size = 3,
+    fontface = "bold"
+  ) +
   coord_cartesian(xlim = c(x_min, x_max), ylim = c(y_min, y_max), expand = FALSE) +
   scale_x_continuous(breaks = breaks_all, labels = labels_all) +
   scale_y_continuous(breaks = pretty(c(y_min, y_max), n = 6)) +
@@ -1044,3 +1059,4 @@ final_pib_plot <- ggdraw() +
 
 # --- Mostrar ---
 final_pib_plot
+

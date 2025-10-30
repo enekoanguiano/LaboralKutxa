@@ -643,18 +643,6 @@ me_ipc_sarima <-colMeans(tscv_ipc_sarima, na.rm = TRUE)
 # Definir horizontes
 horizontes <- 1:3
 
-# Crear data.frame combinando todos los modelos y métricas
-tabla_comparativa_cross_validation <- data.frame(
-  Modelo    = rep(c("Auto ARIMA", "SARIMA manual", "SARIMA"), each = length(horizontes)),
-  Horizonte = rep(horizontes, times = 3),
-  RMSE      = c(rmse_ipc_auto, rmse_ipc_manual, rmse_ipc_sarima),
-  MAE       = c(mae_ipc_auto, mae_ipc_manual, mae_ipc_sarima),
-  ME        = c(me_ipc_auto, me_ipc_manual, me_ipc_sarima)
-)
-
-# Mostrar tabla
-tabla_comparativa_cross_validation
-
 # Crear tabla comparativa consolidada
 tabla_comparativa <- data.frame(
   Horizonte = 1:3,
@@ -666,12 +654,12 @@ tabla_comparativa <- data.frame(
   
   # MAE
   MAE_AutoARIMA = mae_ipc_auto,
-  RMSE_SARIMA_manual     = mae_ipc_manual,
+  MAE_SARIMA_manual     = mae_ipc_manual,
   MAE_SARIMA    = mae_ipc_sarima,
   
   # ME
   ME_AutoARIMA = me_ipc_auto,
-  RMSE_SARIMA_manual     = me_ipc_manual,
+  ME_SARIMA_manual     = me_ipc_manual,
   ME_SARIMA    = me_ipc_sarima
 )
 
@@ -723,7 +711,6 @@ limite_superior <- diffinv(forecast_IPC$upper[1],
 limite_superior <- limite_superior[-c(1,2)]
 
 # --- GRÁFICO CON BANDAS DE PREDICCIÓN ---
-
 # --- DataFrames ---
 df_total <- data.frame(
   Trimestre = as.numeric(time(IPC_ts_trimestral_limpia)),
@@ -764,6 +751,15 @@ p_main <- ggplot() +
   geom_point(data = df_forecast,
              aes(x = Trimestre, y = Prediccion),
              color = colores_laboral_kutxa["Magenta"], size = 3) +
+  geom_text(
+    data = df_forecast,
+    aes(x = Trimestre, y = Prediccion,
+        label = round(Prediccion, 2)),
+    vjust = -1,
+    color = colores_laboral_kutxa["Magenta"],
+    size = 3.5,
+    fontface = "bold"
+  ) +
   labs(
     title = "Predicción del IPC para el año 2022 Q4",
     x = "Trimestre",
@@ -795,6 +791,15 @@ p_zoom <- ggplot() +
   geom_point(data = df_forecast,
              aes(x = Trimestre, y = Prediccion),
              color = colores_laboral_kutxa["Magenta"], size = 3) +
+  geom_text(
+    data = df_forecast,
+    aes(x = Trimestre, y = Prediccion,
+        label = round(Prediccion, 2)),
+    vjust = -1,
+    color = colores_laboral_kutxa["Magenta"],
+    size = 3,
+    fontface = "bold"
+  ) +
   coord_cartesian(xlim = c(x_min, x_max), ylim = c(y_min, y_max), expand = FALSE) +
   scale_x_continuous(breaks = breaks_all, labels = labels_all) +
   scale_y_continuous(breaks = pretty(c(y_min, y_max), n = 6)) +
@@ -812,3 +817,4 @@ final_plot <- ggdraw() +
 
 # --- Mostrar ---
 final_plot
+
