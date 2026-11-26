@@ -1,4 +1,4 @@
-# RETO 05 – Orange Team (Equipo Naranja) · Laboral Kutxa
+# Laboral Kutxa
 
 🇬🇧 English · [🇪🇸 Español](#reto-05--equipo-naranja--laboral-kutxa-español)
 
